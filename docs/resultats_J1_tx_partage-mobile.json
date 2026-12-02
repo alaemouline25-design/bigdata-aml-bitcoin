@@ -1,0 +1,89 @@
+{
+  "reseau": "partage-mobile",
+  "horodatage_utc": "2026-11-25T14:15:54+00:00",
+  "debit_flux": {
+    "duree_s": 60,
+    "pas_s": 5,
+    "appels_reussis": 11,
+    "erreurs": 0,
+    "txid_distincts_vus": 110,
+    "nouveaux_par_appel": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "appels_satures": 10,
+    "lecture": "borne inferieure du flux reel ; appels_satures > 0 => transactions manquees"
+  },
+  "detail_tx": {
+    "txid_teste": "02ecfcc780f844ea28f5055f6a13e802274d4c34188ee4ef254f2ee1d3867d5e",
+    "statut": 200,
+    "latence_s": 0.79,
+    "champs": {
+      "txid": "str",
+      "version": "int",
+      "locktime": "int",
+      "vin": "list",
+      "vout": "list",
+      "size": "int",
+      "weight": "int",
+      "sigops": "int",
+      "fee": "int",
+      "status": "dict"
+    },
+    "listes": {
+      "vin": {
+        "taille": 1,
+        "cles_premier_element": {
+          "txid": "str",
+          "vout": "int",
+          "prevout": "dict",
+          "scriptsig": "str",
+          "scriptsig_asm": "str",
+          "witness": "list",
+          "is_coinbase": "bool",
+          "sequence": "int"
+        },
+        "sous_objets": {
+          "prevout": {
+            "scriptpubkey": "str",
+            "scriptpubkey_asm": "str",
+            "scriptpubkey_type": "str",
+            "scriptpubkey_address": "str",
+            "value": "int"
+          }
+        }
+      },
+      "vout": {
+        "taille": 1,
+        "cles_premier_element": {
+          "scriptpubkey": "str",
+          "scriptpubkey_asm": "str",
+          "scriptpubkey_type": "str",
+          "scriptpubkey_address": "str",
+          "value": "int"
+        },
+        "sous_objets": {}
+      }
+    }
+  },
+  "rafale_tx": {
+    "appels_tentes": 20,
+    "statuts": {
+      "200": 20
+    },
+    "latence_min_s": 0.71,
+    "latence_max_s": 1.12,
+    "debit_effectif_req_s": 0.74,
+    "en_tetes_quota": {},
+    "lecture": "aucun 429 = ce debit est tolere ; cela ne prouve pas l'absence de limite"
+  }
+}
