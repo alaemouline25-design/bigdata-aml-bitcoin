@@ -4,3 +4,7 @@ __pycache__/
 .env
 data/raw/*
 !data/raw/.gitkeep
+data/delta/
+spark-warehouse/
+metastore_db/
+derby.log
