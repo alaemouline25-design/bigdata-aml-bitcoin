@@ -10,10 +10,10 @@ Principe : l'IA propose, l'équipe vérifie, exécute et adapte. Chaque membre d
 
 | Date | Outil | Pour quoi | Ce que j'ai gardé / modifié |
 |---|---|---|---|
-| 2026-11-24 | Claude | Comprendre le pipeline, les outils et les livrables ; choisir l'interface (Streamlit) | Plan général et choix d'une interface Streamlit avec tableau de bord |
-| 2026-11-24 | Claude | Guide Git et GitHub sous Windows (arborescence, .gitignore, .env, collaborateurs, branches) | Commandes exécutées et adaptées à mon dépôt |
-| 2026-11-25 | Claude | Scripts de test des sources (`test_sources.py`, `test_sources_tx.py`) | Script initial proposé par l'IA ; optimisé et étendu par moi (option `--reseau`, détection de saturation, débit effectif) |
-| 2026-11-25 | Claude | Lecture des résultats des tests (Elliptic, mempool.space) et identification des limites | Limites retenues ; chiffres relevés par moi dans les sorties des scripts |
-| 2026-11-26 | Claude | Rédaction du README et de ce journal | Structure gardée ; résultats mis à jour avec mes mesures |
+| 2026-11-24 | Claude | Compréhension du pipeline, choix de l'interface Streamlit, guide Git et GitHub sous Windows | Plan général ; commandes exécutées et adaptées à mon dépôt |
+| 2026-11-25 | Claude | Scripts de test des sources (`test_sources.py`, `test_sources_tx.py`) et lecture des résultats | Script initial proposé par l'IA, optimisé et étendu par moi (option `--reseau`, saturation, débit) ; chiffres relevés par moi |
+| 2026-11-26 | Claude | Rédaction du README et de ce journal | Structure gardée, résultats mis à jour avec mes mesures |
+| 2026-12-02 | Claude | Cahier des charges (brouillon J1) et procédure de reprise | Structure gardée, sections complétées avec mes mesures |
+| 2026-12-12 | Claude | Environnement Codespace (Python, Java, Spark, Delta), dépannages (dépôt Yarn, Git LFS), mise à jour du cahier | Configuration corrigée après lecture du journal de création ; test Delta exécuté et vérifié par moi |
 
 Chaque membre ajoute ses propres lignes, en précisant son prénom dans la colonne « Pour quoi ».

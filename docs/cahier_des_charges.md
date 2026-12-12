@@ -1,9 +1,9 @@
-# Cahier des charges (jalon J1)
+# Cahier des charges (jalon J1, mis à jour le 2026-12-12)
 
 Projet fil rouge · Big Data & Applications · ENSIAS (filière IDF) · 2026-2027
 Sujet 1 : surveillance anti-blanchiment sur la blockchain Bitcoin
 
-> Statut : brouillon J1. Les points marqués **[à compléter]** attendent une mesure ou une décision d'équipe. Aucun chiffre de ce document ne vient de l'IA : ils sont relevés dans `docs/resultats_J1_*.json`.
+> Statut : version mise à jour après le jalon J1. Les points marqués **[à compléter]** ou **[à confirmer]** attendent une lecture, une mesure ou une décision d'équipe. Aucun chiffre de ce document ne vient de l'IA : ils sont relevés dans `docs/resultats_J1_*.json` et dans les sorties des scripts.
 
 ## 1. Contexte et question de recherche
 
@@ -20,21 +20,23 @@ L'hypothèse (la structure du graphe apporte une information que les attributs l
 | Source | Rôle | Accès testé | Volumétrie mesurée | Limites constatées |
 |---|---|---|---|---|
 | mempool.space (REST, WebSocket) | Flux direct | Voir 2.1 | Voir 2.1 | Pas d'étiquettes ; accès intermittent ; sondage saturé |
-| Elliptic (Kaggle) | Historique, entraînement | Téléchargé, 3 CSV lus | Voir 2.2 | Attributs anonymisés ; 77 % de transactions `unknown` |
+| Elliptic (Kaggle) | Historique, entraînement | Téléchargé, 3 CSV lus, chargés dans le Codespace | Voir 2.2 | Attributs anonymisés ; 77 % de transactions `unknown` |
 | Simulateur de rejeu | Secours et démonstration | À écrire (J3) | Celle d'Elliptic | Rejoue de l'historique, pas du temps réel |
 
 ### 2.1 mempool.space
 
 | Mesure | Résultat |
 |---|---|
-| Accès | Premier essai : timeout (REST et WebSocket). Essais suivants : statut 200, environ 1 s par appel. Accès **intermittent** |
-| Réseaux testés | `maison` : fait ; `partage-mobile` : exécuté, résultats **[à compléter]** ; `codespace` : **[à compléter]** |
+| Accès | Premier essai : timeout (REST et WebSocket). Essais suivants : statut 200, de 0,5 à 1,2 s par appel. Accès **intermittent** |
+| Réseaux testés | `maison`, `partage-mobile` (résultats dans `docs/resultats_J1_tx_partage-mobile.json`) et `codespace` : tous exécutés |
 | `/mempool/recent` | 10 transactions par appel ; champs `fee`, `txid`, `value`, `vsize` (pas d'entrées ni de sorties) ; sens de `value` **[à confirmer dans la doc]** |
-| Sondage 60 s (réseau `maison`) | 10 appels, 0 erreur, 100 `txid` distincts ; 9 appels sur 9 (hors le premier) composés uniquement de transactions nouvelles : le sondage **sature**, des transactions sont manquées. 100 est une borne inférieure du flux réel |
+| Sondage 60 s, réseau `maison` | 10 appels, 0 erreur, 100 `txid` distincts ; 9 appels sur 9 (hors le premier) composés uniquement de transactions nouvelles |
+| Sondage 60 s, réseau `codespace` | 11 appels, 0 erreur, 86 `txid` distincts ; 7 appels sur 10 (hors le premier) saturés ; certains appels ne ramènent que 4, 0 ou 2 transactions nouvelles |
+| Lecture du sondage | Le sondage **sature souvent** : des transactions sont manquées entre deux appels. Le nombre de `txid` vus est une borne inférieure du flux réel, et le débit varie d'un moment à l'autre |
 | Détail `/tx/<txid>` | Champs `txid`, `version`, `locktime`, `vin`, `vout`, `size`, `weight`, `sigops`, `fee`, `status` |
-| Contenu de `vin` | `txid`, `vout`, `prevout`, `scriptsig`, `scriptsig_asm`, `is_coinbase`, `sequence` ; `prevout` : `scriptpubkey`, `scriptpubkey_asm`, `scriptpubkey_type`, `scriptpubkey_address`, `value` |
+| Contenu de `vin` | `txid`, `vout`, `prevout`, `scriptsig`, `scriptsig_asm`, `is_coinbase`, `sequence` ; `prevout` : `scriptpubkey`, `scriptpubkey_asm`, `scriptpubkey_type`, `scriptpubkey_address`, `value`. Un champ **`witness`** (liste) apparaît sur certaines entrées seulement (observé depuis le Codespace) |
 | Contenu de `vout` | `scriptpubkey`, `scriptpubkey_asm`, `scriptpubkey_type`, `scriptpubkey_address`, `value` ; pas de lien vers la transaction qui dépense la sortie (élément observé) |
-| Rafale de détails | 20 appels, 20 × statut 200, latence de 0,58 à 1,15 s, débit effectif 0,82 requête/s, aucun en-tête de quota |
+| Rafale de détails | Réseau `maison` : 20 appels en statut 200, latence de 0,58 à 1,15 s, 0,82 requête/s. Réseau `codespace` : 20 appels en statut 200, latence de 0,55 à 0,58 s, 0,94 requête/s. Aucun en-tête de quota ni code 429 |
 | WebSocket | 1 message reçu (clé `blocks`) ; abonnement aux nouvelles transactions **[à compléter : doc]** |
 | Conditions d'utilisation | **[à compléter : lecture du site]** |
 
@@ -52,10 +54,10 @@ L'absence d'en-tête de quota ne prouve pas l'absence de limite : le test reste 
 | Classe `2` | 42 019 (environ 20,6 %) |
 | Classe `1` | 4 545 (environ 2,2 %) |
 | Transactions étiquetées | 46 564, dont environ 9,8 % de classe `1` |
-| Fichier des attributs | 689,7 Mo, sans en-tête |
-| Nombre de colonnes, pas de temps | **[à compléter : vérification]** |
+| Fichier des attributs | 689,7 Mo, sans en-tête, **167 colonnes** : `txId`, pas de temps, puis 165 attributs |
+| Pas de temps | De **1 à 49**, 49 valeurs distinctes |
 
-Correspondance des classes **[à confirmer]** : `1` = illicite et `2` = licite d'après la description du jeu (page Kaggle et Weber et al.). Le déséquilibre est réel : parmi les étiquetées, environ une sur dix est illicite.
+Correspondance des classes **[à confirmer]** : `1` = illicite et `2` = licite d'après la description du jeu (page Kaggle et Weber et al.). Répartition des 165 attributs en 93 locaux et 72 agrégés, d'après la description du jeu **[à confirmer dans Weber et al.]**. Le déséquilibre est réel : parmi les étiquetées, environ une sur dix est illicite.
 
 ## 3. Questions métier
 
@@ -96,7 +98,7 @@ Interface     : Streamlit (état de la chaîne, alertes, résultats des modèles
 - **Kafka** : clé du message = `txid` ; noms des topics **[à définir en J3]** ; schéma JSON documenté dans `docs/` (brouillon en 5.3).
 - **MongoDB** : écriture idempotente, upsert avec `_id = txid` ; rejouer un message ne crée pas de doublon.
 - **Spark Structured Streaming** : l'heure d'événement est l'**heure d'ingestion par le producteur**, car les champs mesurés ne contiennent pas d'heure d'arrivée. Fenêtres et watermark **[à justifier en J4, après mesure du débit réel]**.
-- **Delta Lake** : Bronze (brut), Silver (typé, classes converties, pas de temps), Gold (tables prêtes pour le ML).
+- **Delta Lake** : Bronze (brut), Silver (typé, classes converties, pas de temps), Gold (tables prêtes pour le ML). Avec 203 769 transactions, un partitionnement par pas de temps n'est pas nécessaire : le découpage temporel se fait par filtre sur le pas de temps **[à confirmer en J2]**.
 
 ### 5.3 Brouillon du schéma des messages (chemin direct, à finaliser en J3)
 
@@ -112,7 +114,17 @@ Interface     : Streamlit (état de la chaîne, alertes, résultats des modèles
 | `n_in_addresses`, `n_out_addresses` | comptage de `scriptpubkey_address` | **comptages seulement**, aucune adresse stockée ; champ possiblement absent selon le type de script **[à vérifier]** |
 | `is_coinbase` | `vin[].is_coinbase` | |
 
+Le schéma doit **tolérer des champs optionnels** : le détail d'une transaction n'a pas toujours les mêmes clés (par exemple `witness` dans `vin`).
+
 Messages de rejeu (Elliptic) : `txid`, `source = replay`, `time_step`, vecteur d'attributs. L'étiquette reste hors du flux pour l'évaluation **[à décider en J3]**.
+
+### 5.4 Environnement d'exécution
+
+- **Codespace GitHub** sur le dépôt de l'équipe, configuré par `.devcontainer/devcontainer.json` et `docker/Dockerfile` (versionnés : tout membre retrouve le même environnement).
+- Versions mesurées : Java 17.0.21.1, Python 3.11.13, `delta-spark` 4.5.0, `pyspark` 4.3.0 (Spark 4.3.0). Test minimal : `lakehouse/smoke_test_delta.py` (écriture et relecture d'une table Delta).
+- Les CSV d'Elliptic ne sont pas dans Git (689,7 Mo pour les attributs) : chaque membre les place dans `data/raw/elliptic`.
+- Incidents rencontrés et réglés : dépôt apt de Yarn à clé invalide dans l'image de base (retiré dans le Dockerfile) ; absence de `git-lfs` dans le conteneur, qui bloquait `git push` (installé).
+- Kafka, MongoDB et Airflow seront ajoutés à partir de J3, probablement par Docker Compose.
 
 ## 6. Attributs directs : tous des proxys
 
@@ -127,13 +139,13 @@ Les attributs d'Elliptic sont anonymisés et leurs valeurs semblent normalisées
 | Adresses distinctes en entrée / en sortie | comptage | seulement des comptages |
 | Transactions parentes distinctes | `vin.txid` distincts | structure locale du graphe (degré entrant) |
 | Création de monnaie | `is_coinbase` | |
-| Agrégats sur les voisins | moyennes sur les parents | **proxy faible** : un appel de détail par parent (environ 0,8 requête/s) |
+| Agrégats sur les voisins | moyennes sur les parents | **proxy faible** : un appel de détail par parent (environ 0,8 à 0,9 requête/s mesuré) |
 
 **Décision à valider avec l'enseignant.** Le modèle entraîné sur Elliptic n'est pas appliqué tel quel au flux direct. Le direct reçoit un score ou une règle sur proxys, présenté comme **heuristique non validée**. La performance se mesure **uniquement** sur Elliptic et sur le rejeu (qui a des étiquettes).
 
 ## 7. Protocole d'évaluation (ML)
 
-- Découpage train/test **temporel** par pas de temps, jamais aléatoire ; frontière **[à fixer après vérification du nombre de pas de temps]**.
+- Découpage train/test **temporel** par pas de temps (49 pas de temps), jamais aléatoire ; frontière entre entraînement et test **[à fixer en relisant Weber et al.]**.
 - Transactions `unknown` **exclues** de l'entraînement et de l'évaluation.
 - Métriques : précision, rappel et F1 de la **classe illicite**, plus la matrice de confusion ; pas l'accuracy.
 - Comparaison minimale : forêt aléatoire sur attributs locaux, forêt aléatoire locaux + agrégés, puis GCN. Le GCN passe après les deux forêts ; s'il manque de temps, la différence entre les deux forêts mesure déjà l'apport de l'information de voisinage **[à discuter avec l'enseignant]**.
@@ -166,18 +178,21 @@ Suivi : tableau GitHub Projects, un rapport de jalon avec tag Git (`J1` à `J6`)
 |---|---|
 | mempool.space intermittent ou bloqué | Le rejeu d'Elliptic sert de source de secours et de démonstration |
 | Le sondage sature et manque des transactions | Travailler sur un échantillon, le dire ; chercher l'abonnement WebSocket aux nouvelles transactions |
-| Débit de détail limité (environ 0,8 requête/s) | Enrichir un sous-ensemble ; pas d'agrégats de voisins en direct |
+| Débit de détail limité (environ 0,8 à 0,9 requête/s) | Enrichir un sous-ensemble ; pas d'agrégats de voisins en direct |
 | Aucun lien entre attributs Elliptic et attributs directs | Score heuristique sur proxys, clairement présenté ; validation uniquement sur Elliptic et le rejeu |
 | Taille d'Elliptic (689,7 Mo d'attributs) et GCN gourmand | Traiter par pas de temps ou sous-échantillonner ; le GCN reste après les deux forêts |
+| Dérive de l'environnement (images, versions, paquets) | `devcontainer.json` et `Dockerfile` versionnés ; versions consignées en 5.4 ; `pandas` limité à la version 2 |
 | Fuite de secrets ou d'adresses | `.env` ignoré par Git, hachage, relecture de `git status` avant chaque commit |
 | Contribution inégale dans l'équipe | Missions écrites, GitHub Projects, historique des commits |
 
-## 10. À compléter avant le tag J1
+## 10. Points restants
 
-- [ ] Résultats `partage-mobile` et `codespace` intégrés en 2.1
-- [ ] Nombre de colonnes et pas de temps d'Elliptic (2.2, 7)
+- [x] Résultats `partage-mobile` et `codespace` intégrés en 2.1
+- [x] Nombre de colonnes et pas de temps d'Elliptic (2.2)
+- [x] Environnement d'exécution documenté (5.4)
 - [ ] Conditions d'utilisation de mempool.space et d'Elliptic (4)
 - [ ] Abonnement WebSocket aux nouvelles transactions (2.1)
+- [ ] Correspondance des classes et répartition 93 / 72 des attributs, à confirmer dans Weber et al. (2.2)
 - [ ] Noms et missions de l'équipe (8)
 - [ ] Choix Lambda validé en équipe (5.1)
 - [ ] Questions à l'enseignant : décision sur l'application au direct (6) et place du GCN (7)
