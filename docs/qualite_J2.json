@@ -1,0 +1,105 @@
+{
+  "horodatage_utc": "2026-12-13T20:57:11+00:00",
+  "controles": [
+    {
+      "controle": "nombre de transactions",
+      "statut": "OK",
+      "detail": "mesuré 203769, attendu 203769"
+    },
+    {
+      "controle": "txId uniques (doublons = nombre - distincts)",
+      "statut": "OK",
+      "detail": "mesuré 0, attendu 0"
+    },
+    {
+      "controle": "nombre d'attributs",
+      "statut": "OK",
+      "detail": "mesuré 165, attendu 165"
+    },
+    {
+      "controle": "pas de temps minimum",
+      "statut": "OK",
+      "detail": "mesuré 1, attendu 1"
+    },
+    {
+      "controle": "pas de temps maximum",
+      "statut": "OK",
+      "detail": "mesuré 49, attendu 49"
+    },
+    {
+      "controle": "pas de temps vides",
+      "statut": "OK",
+      "detail": "mesuré 0, attendu 0"
+    },
+    {
+      "controle": "classe brute 'unknown'",
+      "statut": "OK",
+      "detail": "mesuré 157205, attendu 157205"
+    },
+    {
+      "controle": "classe brute '1'",
+      "statut": "OK",
+      "detail": "mesuré 4545, attendu 4545"
+    },
+    {
+      "controle": "classe brute '2'",
+      "statut": "OK",
+      "detail": "mesuré 42019, attendu 42019"
+    },
+    {
+      "controle": "classes brutes vides",
+      "statut": "OK",
+      "detail": "mesuré 0, attendu 0"
+    },
+    {
+      "controle": "valeurs manquantes dans les attributs",
+      "statut": "OK",
+      "detail": "mesuré 0, attendu 0"
+    },
+    {
+      "controle": "nombre d'arêtes",
+      "statut": "OK",
+      "detail": "mesuré 234355, attendu 234355"
+    },
+    {
+      "controle": "arêtes orphelines (extrémité absente)",
+      "statut": "OK",
+      "detail": "mesuré 0, attendu 0"
+    },
+    {
+      "controle": "arêtes entre deux pas de temps différents",
+      "statut": "INFO",
+      "detail": "0"
+    },
+    {
+      "controle": "arêtes dupliquées",
+      "statut": "INFO",
+      "detail": "0"
+    },
+    {
+      "controle": "arêtes d'une transaction vers elle-même",
+      "statut": "INFO",
+      "detail": "0"
+    }
+  ],
+  "decoupage": {
+    "entrainement": {
+      "pas": [
+        1,
+        34
+      ],
+      "n_illicites": 3462,
+      "n_licites": 26432,
+      "n_inconnues": 106371
+    },
+    "test": {
+      "pas": [
+        35,
+        49
+      ],
+      "n_illicites": 1083,
+      "n_licites": 15587,
+      "n_inconnues": 50834
+    }
+  }
+}
