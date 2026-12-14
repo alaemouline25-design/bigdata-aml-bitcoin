@@ -15,5 +15,7 @@ Principe : l'IA propose, l'équipe vérifie, exécute et adapte. Chaque membre d
 | 2026-11-26 | Claude | Rédaction du README et de ce journal | Structure gardée, résultats mis à jour avec mes mesures |
 | 2026-12-02 | Claude | Cahier des charges (brouillon J1) et procédure de reprise | Structure gardée, sections complétées avec mes mesures |
 | 2026-12-12 | Claude | Environnement Codespace (Python, Java, Spark, Delta), dépannages (dépôt Yarn, Git LFS), mise à jour du cahier | Configuration corrigée après lecture du journal de création ; test Delta exécuté et vérifié par moi |
+| 2026-12-13 | Claude | Code des couches Bronze, Silver, Gold, contrôles qualité, forêt aléatoire et GCN ; interprétation des résultats | Code exécuté sur le vrai jeu par moi ; décisions de découpage et de métriques prises par moi ; chiffres relevés dans les sorties |
+| 2026-12-14 | Claude | Mise à jour du README et du cahier des charges, spécification de J3 | Structure gardée, résultats et décisions vérifiés avec mes sorties |
 
 Chaque membre ajoute ses propres lignes, en précisant son prénom dans la colonne « Pour quoi ».

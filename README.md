@@ -6,13 +6,27 @@ Projet fil rouge · Big Data & Applications · ENSIAS (filière IDF) · 2026-202
 
 Peut-on détecter les transactions illicites à partir de la structure du graphe des transactions ? Un modèle sur graphe fait-il mieux qu'un modèle tabulaire ?
 
+## État d'avancement
+
+| Jalon | Contenu | Statut |
+|---|---|---|
+| J0 | Équipe et sujet | fait |
+| J1 | Cahier des charges, sources testées | fait (cahier à compléter sur quelques points) |
+| J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait |
+| J3 | Producteur d'événements et simulateur de rejeu, Kafka | à faire |
+| J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | à faire |
+| J5 | DAG Airflow de collecte et de contrôle qualité | à faire |
+| J6 | Pipeline intégré et démonstration | à faire |
+
 ## Architecture
 
     Direct        : mempool.space -> producteur Python -> Kafka -> Spark Structured Streaming -> alertes MongoDB
-    Historique    : jeu Elliptic (Kaggle) -> Delta Lake (Bronze / Silver / Gold) -> entraînement des modèles
+    Historique    : jeu Elliptic -> Delta Lake (Bronze / Silver / Gold) -> entraînement des modèles
     Secours       : simulateur de rejeu d'Elliptic -> Kafka (débit réglable)
     Orchestration : Airflow (collecte et contrôles qualité)
     Interface     : application Streamlit (état de la chaîne, alertes, résultats des modèles)
+
+Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement, streaming pour l'application des scores), avec un seul code de streaming pour le direct et le rejeu. Détail et justification dans `docs/cahier_des_charges.md`.
 
 ## Équipe
 
@@ -22,104 +36,116 @@ Peut-on détecter les transactions illicites à partir de la structure du graphe
 
 ## Structure du dépôt
 
-    docs/                  cahier des charges, résultats des tests, schémas JSON, usage_ia.md
-    data/raw/              données brutes (Elliptic), non versionnées
-    producer/              producteur et simulateur de rejeu
-    streaming/             jobs Spark Structured Streaming
-    lakehouse/             couches Bronze / Silver / Gold
-    ml/                    forêt aléatoire, GCN
-    airflow/               DAG
-    app/                   interface Streamlit
-    test_sources.py        la source répond-elle ? mempool.space et fichiers Elliptic (J1)
-    test_sources_tx.py     la source suffit-elle ? graphe, saturation du flux, débit de détail (J1)
+    .devcontainer/           configuration du Codespace
+    docker/Dockerfile        image : Python 3.11, Java 17, Spark, Delta, scikit-learn, PyTorch (CPU)
+    docs/                    cahier des charges, schéma des tables, rapports qualité, résultats, usage_ia.md
+    data/raw/                CSV d'Elliptic (non versionnés)
+    data/delta/              tables Delta (non versionnées)
+    lakehouse/
+        config.py            chemins, constantes, découpage temporel, session Spark
+        bronze.py            copie brute des CSV (tout en texte)
+        silver.py            colonnes typées et nommées, étiquettes, arêtes
+        quality_checks.py    16 contrôles, rapports JSON et CSV
+        gold.py              découpage train/test, tables prêtes pour le ML
+        smoke_test_delta.py  test minimal de Spark et Delta
+    ml/
+        common.py            protocole, métriques, choix du seuil (communs à tous les modèles)
+        rf.py                forêt aléatoire
+        gcn.py               GCN (PyTorch)
+        comparer.py          tableau de comparaison pour le rapport
+    producer/                producteur et simulateur de rejeu (J3)
+    streaming/               jobs Spark Structured Streaming (J4)
+    airflow/                 DAG (J5)
+    app/                     interface Streamlit
+    test_sources.py          test des sources : mempool.space et fichiers Elliptic (J1)
+    test_sources_tx.py       test du flux mempool.space : détail, débit, rafale (J1)
 
-## Installation (Windows, PowerShell)
+## Environnement : Codespace GitHub
 
-    git clone https://github.com/alaemouline25-design/bigdata-aml-bitcoin.git
-    cd bigdata-aml-bitcoin
-    py -m venv .venv
-    .\.venv\Scripts\Activate.ps1
-    python -m pip install -r requirements.txt
+Le projet s'exécute dans un Codespace créé sur ce dépôt : la configuration (`.devcontainer/` et `docker/Dockerfile`) installe tout. Versions mesurées : Java 17.0.21.1, Python 3.11.13, `delta-spark` 4.5.0, `pyspark` 4.3.0.
 
-Créer un fichier `.env` à partir du modèle `.env.example` et y renseigner `MONGODB_URI`. Ce fichier n'est jamais versionné.
+Les CSV d'Elliptic ne sont pas dans Git. Les télécharger sur Kaggle (`ellipticco/elliptic-data-set`) et placer les 3 fichiers dans `data/raw/elliptic` :
 
-Télécharger le jeu Elliptic sur Kaggle (`ellipticco/elliptic-data-set`) et placer les 3 fichiers CSV dans `data/raw/elliptic`.
+    elliptic_txs_features.csv
+    elliptic_txs_classes.csv
+    elliptic_txs_edgelist.csv
 
-## Tests des sources (J1)
+Pour les secrets (J4) : créer un fichier `.env` à partir de `.env.example` (jamais versionné).
 
-    python test_sources.py --ws --elliptic-dir data\raw\elliptic
-    python test_sources_tx.py --reseau <nom-du-reseau>
+## Reproduire J2 (dans le Codespace, à la racine du dépôt)
 
-L'option `--reseau` est obligatoire : elle nomme le réseau testé (par exemple `maison`, `partage-mobile`, `ensias`, `codespace`) et produit un fichier de résultats par réseau, pour comparer les accès.
+    # Couches de données (dans cet ordre)
+    python -m lakehouse.bronze
+    python -m lakehouse.silver
+    python -m lakehouse.quality_checks     # doit afficher : 16 contrôles, 0 échec(s)
+    python -m lakehouse.gold
 
-Résultats : `docs/resultats_J1_sources.json`, `docs/resultats_J1_tx.json` (première version du test) et `docs/resultats_J1_tx_<reseau>.json`.
+    # Modèles (3 graines par défaut ; --graines 0 1 2 3 4 pour en lancer plus)
+    python -m ml.rf  --features local
+    python -m ml.rf  --features tous
+    python -m ml.gcn --features local
+    python -m ml.gcn --features tous
+    python -m ml.comparer                  # écrit docs/comparaison_modeles.md
 
-`test_sources_tx.py` répond à trois questions :
-1. Le détail d'une transaction permet-il de construire des arêtes du graphe ? (structure de `vin` et `vout` sur deux niveaux, sans rien supposer)
-2. Le sondage de `/mempool/recent` capte-t-il tout le flux, ou sature-t-il ?
-3. À quel débit effectif peut-on enchaîner les appels de détail ?
+Si Spark manque de mémoire : `export SPARK_DRIVER_MEMORY=6g`. Schéma des tables : `docs/schema_tables.md`.
 
-## Résultats des tests de sources (J1)
+## Résultats
 
-### mempool.space (flux direct)
+### Qualité des données (J2)
+
+16 contrôles, 0 échec. Les valeurs mesurées en J1 sont retrouvées à l'identique.
 
 | Mesure | Résultat |
 |---|---|
-| Accès REST | statut 200, environ 1 s par appel ; **premier essai en timeout** (REST et WebSocket) : accès intermittent |
-| `/mempool/recent` | 10 transactions par appel ; champs `fee`, `txid`, `value`, `vsize` (pas d'entrées ni de sorties) ; sens exact de `value` à confirmer dans la doc |
-| Sondage de `/mempool/recent` (réseau maison) | 10 appels en 60 s, 0 erreur, 100 `txid` distincts ; **9 appels sur 9** (hors le premier) composés uniquement de transactions nouvelles : le sondage sature et des transactions sont manquées entre deux appels. 100 est une borne inférieure du flux réel (première version du test : 109 `txid` distincts en 11 appels) |
-| Détail `/tx/<txid>` | statut 200 ; champs `txid`, `version`, `locktime`, `vin`, `vout`, `size`, `weight`, `sigops`, `fee`, `status` |
-| Contenu de `vin` | `txid`, `vout`, `prevout`, `scriptsig`, `scriptsig_asm`, `is_coinbase`, `sequence` ; `prevout` contient `scriptpubkey`, `scriptpubkey_asm`, `scriptpubkey_type`, `scriptpubkey_address`, `value` |
-| Contenu de `vout` | `scriptpubkey`, `scriptpubkey_asm`, `scriptpubkey_type`, `scriptpubkey_address`, `value` ; aucun lien vers la transaction qui dépense la sortie (dans l'élément observé) |
-| Arêtes du graphe | chaque entrée porte `txid` et `vout` (référence de la sortie dépensée, d'après la structure Bitcoin, à confirmer dans la doc) : arêtes « transaction parente -> transaction » constructibles ; arêtes sortantes non fournies |
-| Rafale de détails | 20 appels, 20 × statut 200, latence de 0,58 à 1,15 s, débit effectif 0,82 requête/s (pause de 0,5 s), aucun en-tête de quota |
-| WebSocket | 1 message reçu (clé `blocks`) ; l'abonnement aux nouvelles transactions reste à identifier dans la doc |
-| Autres réseaux | à tester : `partage-mobile`, `codespace` (et `ensias`) |
+| Transactions / arêtes | 203 769 / 234 355 |
+| Classes brutes `unknown` / `1` / `2` | 157 205 / 4 545 / 42 019 |
+| Attributs, valeurs manquantes | 165, aucune |
+| Pas de temps | de 1 à 49 |
+| Arêtes entre deux pas de temps différents | 0 (chaque pas de temps est un graphe séparé) |
+| Arêtes dupliquées, boucles, orphelines | 0 |
 
-L'absence d'en-tête de quota ne prouve pas l'absence de limite : les conditions d'utilisation restent à lire.
+### Découpage temporel et protocole (identiques pour tous les modèles)
 
-### Elliptic (historique)
+| | Entraînement (pas 1-34) | Test (pas 35-49) |
+|---|---|---|
+| Illicites | 3 462 | 1 083 |
+| Licites | 26 432 | 15 587 |
+| Inconnues | 106 371 | 50 834 |
+| Part d'illicites parmi les étiquetées | environ 11,6 % | environ 6,5 % |
 
-| Mesure | Résultat |
-|---|---|
-| Transactions | 203 769 |
-| Arêtes | 234 355 |
-| `unknown` | 157 205 (environ 77,1 %) |
-| Classe `2` | 42 019 (environ 20,6 %) |
-| Classe `1` | 4 545 (environ 2,2 %) |
-| Transactions étiquetées | 46 564, dont environ 9,8 % de classe `1` |
-| Fichier des attributs | 689,7 Mo, sans en-tête |
+Protocole : ajustement sur les pas 1-28, choix du seuil de décision (et du nombre d'époques du GCN) sur la validation, pas 29-34, entraînement final sur les pas 1-34, puis test unique sur les pas 35-49. Les transactions `unknown` ne servent ni à l'apprentissage ni à l'évaluation ; elles restent dans le graphe du GCN comme voisines. La proportion d'illicites baisse dans le test : un modèle aléatoire y aurait une PR-AUC proche de 0,065.
 
-Correspondance des classes à confirmer (`1` = illicite et `2` = licite d'après la description du jeu). Nombre de colonnes et pas de temps à vérifier.
+### Premiers résultats des modèles (3 graines, moyenne ± écart-type)
+
+| Modèle | Colonnes d'entrée | F1 illicite | PR-AUC | Précision | Rappel |
+|---|---|---|---|---|---|
+| forêt aléatoire | local (93) | 0.743 ± 0.022 | 0.787 ± 0.001 | 0.750 ± 0.049 | 0.739 ± 0.005 |
+| forêt aléatoire | tous (165) | 0.774 ± 0.019 | 0.797 ± 0.001 | 0.824 ± 0.049 | 0.732 ± 0.005 |
+| GCN | local (93) | 0.484 ± 0.005 | 0.499 ± 0.007 | 0.422 ± 0.012 | 0.569 ± 0.018 |
+| GCN | tous (165) | 0.573 ± 0.011 | 0.605 ± 0.020 | 0.784 ± 0.023 | 0.452 ± 0.014 |
+
+**Ces résultats sont préliminaires.** Hyperparamètres fixés a priori, non réglés. Le GCN retient 193 à 198 époques pour un maximum de 200 (118 pour une graine de la variante `tous`) : il est peut-être sous-entraîné, ce qui doit être testé avant toute conclusion sur l'apport du graphe. Le sens des classes et la répartition 93 locaux / 72 agrégés sont à confirmer dans Weber et al. (2019).
+
+### Sources du flux direct (J1)
+
+mempool.space : accès intermittent (un timeout au premier essai), 10 transactions par appel de `/mempool/recent`, sondage souvent saturé (des transactions manquées), détail d'une transaction via `vin` et `vout` (les arêtes « parent vers transaction » sont constructibles), environ 0,8 à 0,94 requête/s sans code 429. Mesures complètes dans `docs/cahier_des_charges.md` et `docs/resultats_J1_*.json`.
 
 ## Limites et points ouverts
 
 - Les attributs d'Elliptic sont anonymisés : aucun lien documenté avec les champs calculables sur le flux direct. Tout attribut recalculé en direct est un **proxy**.
 - Le flux direct n'a **pas d'étiquettes** : le modèle n'y est pas validé.
-- Le sondage de `/mempool/recent` sature : il ne capture qu'un échantillon des transactions.
-- Le graphe direct est **partiel** : on obtient les liens vers les transactions parentes (via `vin`), mais pas vers les transactions qui dépenseront les sorties. Les attributs des parents demandent un appel de détail supplémentaire chacun.
-- Chaque détail de transaction demande un appel d'environ 1 s (environ 0,8 requête/s mesuré) : l'enrichissement se limite à un sous-ensemble.
-- Les adresses (`scriptpubkey_address`) sont des identifiants pseudonymes : elles ne sont jamais stockées en clair (hachage avant stockage, loi 09-08) ni versionnées.
-- Accès à mempool.space intermittent : le rejeu d'Elliptic reste la source de secours et de démonstration.
+- Le sondage de `/mempool/recent` ne capte qu'un échantillon des transactions ; le graphe direct est partiel.
+- Hyperparamètres non réglés ; GCN simple (2 couches, graphe non orienté) possiblement sous-entraîné.
+- Proportion d'illicites différente entre entraînement (environ 11,6 %) et test (environ 6,5 %).
+- Les adresses ne sont jamais stockées en clair (loi 09-08) : seulement des comptages ou des valeurs hachées.
+- Conditions d'utilisation des sources, abonnement WebSocket et noms de l'équipe : à compléter.
 
 ## Règles méthodologiques
 
-- Découpage train/test temporel, jamais aléatoire.
-- Transactions « inconnues » exclues de l'entraînement et de l'évaluation.
-- Évaluation par précision, rappel et F1 de la classe illicite (pas l'accuracy).
-- Comparaison minimale : forêt aléatoire sur attributs locaux, forêt aléatoire locaux + agrégés, puis GCN.
-
-## Jalons
-
-| Jalon | Contenu | Statut |
-|---|---|---|
-| J0 | Équipe et sujet | fait |
-| J1 | Cahier des charges, sources testées | en cours |
-| J2 | Couches Bronze et Silver | à faire |
-| J3 | Producteur et simulateur de rejeu | à faire |
-| J4 | Alertes temps réel dans MongoDB | à faire |
-| J5 | DAG Airflow | à faire |
-| J6 | Pipeline intégré et démonstration | à faire |
+- Découpage train/test temporel, jamais aléatoire ; même découpage, mêmes métriques et mêmes colonnes d'entrée pour tous les modèles.
+- Transactions `unknown` exclues de l'apprentissage et de l'évaluation.
+- Évaluation par F1 de la classe illicite et PR-AUC (avec précision et rappel), jamais l'accuracy.
+- Le test n'est jamais utilisé pour choisir un seuil, un nombre d'époques ou un réglage.
 
 ## Conformité et usage de l'IA
 
