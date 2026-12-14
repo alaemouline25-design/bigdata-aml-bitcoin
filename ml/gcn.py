@@ -181,7 +181,15 @@ def main():
     p = argparse.ArgumentParser(description="GCN : protocole commun")
     p.add_argument("--features", choices=["local", "tous"], required=True)
     p.add_argument("--graines", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--epoques-max", type=int, default=HYPERPARAMETRES["epoques_max"])
+    p.add_argument("--patience", type=int, default=HYPERPARAMETRES["patience"])
     a = p.parse_args()
+    # Les réglages choisis en ligne de commande remplacent les valeurs par défaut ; le nom du
+    # fichier de résultats les rappelle, pour ne pas écraser les résultats précédents.
+    HYPERPARAMETRES["epoques_max"] = a.epoques_max
+    HYPERPARAMETRES["patience"] = a.patience
+    nom_modele = ("gcn" if (a.epoques_max, a.patience) == (200, 30)
+                  else f"gcn_e{a.epoques_max}_p{a.patience}")
 
     from ml.common import charger_gold
     tx, aretes = charger_gold()
@@ -192,8 +200,8 @@ def main():
         print(f"    {r['epoques_retenues']} époques ; test : F1 illicite "
               f"{r['test']['f1_illicite']:.4f}, PR-AUC {r['test']['pr_auc']:.4f}")
         resultats.append(r)
-    chemin, resume = sauvegarder("gcn", a.features, HYPERPARAMETRES, resultats)
-    afficher_resume("gcn", a.features, resume)
+    chemin, resume = sauvegarder(nom_modele, a.features, HYPERPARAMETRES, resultats)
+    afficher_resume(nom_modele, a.features, resume)
     print("Résultats :", chemin)
 
 
