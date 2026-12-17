@@ -8,3 +8,4 @@ data/delta/
 spark-warehouse/
 metastore_db/
 derby.log
+data/sorties/
