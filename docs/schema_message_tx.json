@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "aml-transactions-message-v1",
+  "title": "Message Kafka d'une transaction (version 1)",
+  "description": "Un message par transaction. Clé Kafka = txid. Deux sources, un seul format : 'live' (mempool.space) et 'replay' (Elliptic). Aucune étiquette dans le flux. Aucune adresse en clair.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "txid", "source", "event_time"],
+  "properties": {
+    "version": {"const": 1},
+    "txid": {"type": "string", "minLength": 1},
+    "source": {"enum": ["live", "replay"]},
+    "event_time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "fee": {"type": "integer", "minimum": 0},
+    "size": {"type": "integer", "minimum": 0},
+    "weight": {"type": "integer", "minimum": 0},
+    "n_inputs": {"type": "integer", "minimum": 0},
+    "n_outputs": {"type": "integer", "minimum": 0},
+    "total_in_value": {"type": "integer", "minimum": 0},
+    "total_out_value": {"type": "integer", "minimum": 0},
+    "parents": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "uniqueItems": true
+    },
+    "n_in_addresses": {"type": "integer", "minimum": 0},
+    "n_out_addresses": {"type": "integer", "minimum": 0},
+    "is_coinbase": {"type": "boolean"},
+    "time_step": {"type": "integer", "minimum": 1, "maximum": 49},
+    "attributs": {
+      "type": "object",
+      "minProperties": 165,
+      "maxProperties": 165,
+      "propertyNames": {
+        "pattern": "^(local_(0[1-9]|[1-8][0-9]|9[0-3])|agg_(0[1-9]|[1-6][0-9]|7[0-2]))$"
+      },
+      "additionalProperties": {"type": "number"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"source": {"const": "live"}}, "required": ["source"]},
+      "then": {
+        "required": ["fee", "size", "weight", "n_inputs", "n_outputs", "is_coinbase"],
+        "properties": {"txid": {"pattern": "^[0-9a-f]{64}$"}},
+        "not": {"anyOf": [{"required": ["time_step"]}, {"required": ["attributs"]}]}
+      }
+    },
+    {
+      "if": {"properties": {"source": {"const": "replay"}}, "required": ["source"]},
+      "then": {
+        "required": ["time_step", "attributs"],
+        "properties": {"txid": {"pattern": "^[0-9]+$"}},
+        "not": {"anyOf": [
+          {"required": ["fee"]}, {"required": ["size"]}, {"required": ["weight"]},
+          {"required": ["n_inputs"]}, {"required": ["n_outputs"]},
+          {"required": ["total_in_value"]}, {"required": ["total_out_value"]},
+          {"required": ["parents"]}, {"required": ["n_in_addresses"]},
+          {"required": ["n_out_addresses"]}, {"required": ["is_coinbase"]}
+        ]}
+      }
+    }
+  ]
+}
