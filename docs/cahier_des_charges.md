@@ -1,4 +1,4 @@
-# Cahier des charges (mis à jour après le jalon J2, 2026-12-14)
+    # Cahier des charges (mis à jour après le jalon J2, 2026-12-14)
 
 Projet fil rouge · Big Data & Applications · ENSIAS (filière IDF) · 2026-2027
 Sujet 1 : surveillance anti-blanchiment sur la blockchain Bitcoin

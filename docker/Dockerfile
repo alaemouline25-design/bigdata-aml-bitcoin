@@ -12,3 +12,4 @@ RUN apt-get update \
 RUN python -m pip install --no-cache-dir delta-spark "pandas<3" pyarrow scikit-learn requests websockets
 # torch en version CPU seulement (beaucoup plus legere que la version GPU)
 RUN python -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN python -m pip install --no-cache-dir confluent-kafka jsonschema
