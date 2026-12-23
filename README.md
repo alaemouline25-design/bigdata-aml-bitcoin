@@ -13,7 +13,7 @@ Peut-on détecter les transactions illicites à partir de la structure du graphe
 | J0 | Équipe et sujet | fait |
 | J1 | Cahier des charges, sources testées | fait (cahier à compléter sur quelques points) |
 | J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait |
-| J3 | Producteur d'événements et simulateur de rejeu, Kafka | à faire |
+| J3 | Producteur d'événements et simulateur de rejeu, Kafka | fait |
 | J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | à faire |
 | J5 | DAG Airflow de collecte et de contrôle qualité | à faire |
 | J6 | Pipeline intégré et démonstration | à faire |
