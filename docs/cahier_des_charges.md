@@ -232,8 +232,8 @@ Suivi : tableau GitHub Projects, un rapport de jalon avec tag Git (`J1` à `J6`)
 - [x] Environnement d'exécution documenté (5.4)
 - [x] Couches Bronze, Silver, Gold, contrôles qualité et premiers modèles (J2)
 - [x] Décision sur le partitionnement Delta : aucun (5.2)
-- [ ] Conditions d'utilisation de mempool.space et d'Elliptic (4)
-- [ ] Abonnement WebSocket aux nouvelles transactions (2.1)
+- [ ] Conditions d'utilisation de mempool.space et d'Elliptic (4) : notes dans `docs/notes_mempool_B4.md`, lecture intégrale à faire
+- [x] Abonnement WebSocket aux nouvelles transactions (2.1) : documenté dans `docs/notes_mempool_B4.md`, à tester en J4
 - [ ] Correspondance des classes, répartition 93 / 72 et frontière 34 / 35 du découpage, à confirmer dans Weber et al. (2.2, 7)
 - [ ] Test du GCN avec un maximum d'époques plus élevé (7)
 - [ ] Noms et missions de l'équipe (8)
@@ -335,6 +335,54 @@ Chaque tâche devient une issue du tableau GitHub Projects, avec un responsable.
 ### 11.11 Lien avec les critères d'évaluation
 
 Réalisation du pipeline (30 %) : première partie de la chaîne en temps réel. Architecture et justification (15 %) : choix du topic, des partitions et de la clé. Documentation et reproductibilité (15 %) : procédure de lancement. Qualité, sécurité, conformité (10 %) : aucune adresse en clair, débit sobre.
+
+## 12. Bilan du jalon J3
+
+### 12.1 Livrables
+- Contrat des messages (version 1) : `docs/schema_messages.md`, `docs/schema_message_tx.json`, validateur `producer/valider_jsonl.py`.
+- Partie A : `docker-compose.yml` (Kafka 4.1.2, mode KRaft), `producer/creer_topic.sh`, `producer/emetteur_kafka.py`, `producer/replay.py`, `producer/consommateur_controle.py`, `streaming/verifier_lecture_kafka.py`.
+- Partie B : `producer/producer_live.py`, `producer/champs.py`, `producer/emetteur_fichier.py`, tests unitaires dans `tests/`, notes `docs/notes_mempool_B4.md`.
+- Mesures : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
+
+### 12.2 Décisions prises (section 11.3)
+| Décision | Choix retenu |
+|---|---|
+| Déploiement de Kafka | Docker Compose, un seul nœud, mode KRaft |
+| Topic | un topic commun `transactions`, le champ `source` distingue `live` et `replay` |
+| Partitions | 3 partitions, réplication 1 ; clé du message = `txid` |
+| Bibliothèque Python | `confluent-kafka` |
+| Étiquette | jamais dans un message ; le fichier des classes n'est pas lu par le rejeu |
+| Flux direct | sondage REST de `/mempool/recent` conservé ; WebSocket repoussé à J4-J6 (voir `docs/notes_mempool_B4.md`) |
+
+### 12.3 Critères de réussite (section 11.7), mesurés dans le Codespace
+| Contrôle | Résultat |
+|---|---|
+| Rejeu complet | 203 769 messages sans doublon, 453 s (450 msg/s) : OK |
+| Rejeu des pas 35-49 | 67 504 messages : OK |
+| Rejeu des pas 1-34 | non rejoué séparément (203 769 - 67 504 = 136 265, valeur déduite) |
+| Clé du message égale au `txid` | 0 écart |
+| Conformité au schéma | 0 message non conforme |
+| Étiquette ou adresse dans un message | aucune détectée |
+| Même topic, deux sources | 67 504 `replay` et 86 `live`, contrôle OK |
+| Producteur direct seul (120 s) | 59 messages, 0 erreur réseau, 0 réponse 429 |
+| Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
+
+### 12.4 Incidents et corrections
+- Le contrat imposait des champs que le premier code de rejeu ignorait (`version`, `event_time`, `txid` en texte, `attributs` en objet) : le contrôle avant envoi a bloqué le rejeu, puis le code a été corrigé.
+- Les deux émetteurs n'avaient pas la même interface ; `EmetteurKafka` a reçu la méthode `envoyer(txid, message)` utilisée par le producteur direct, et celui-ci l'option `--sortie kafka`.
+- Un exemple de test contenait de vraies adresses : elles ont été remplacées par des valeurs fictives. Les anciennes versions restent dans l'historique du dépôt privé.
+- Le contrôle des fuites signalait à tort certains identifiants hexadécimaux commençant par `bc1` : expression corrigée.
+- `pytest` est limité au dossier `tests/` (`pytest.ini`).
+
+### 12.5 Limites
+- Le sondage REST ne capte qu'un échantillon du flux (appels saturés) ; le débit de détail reste d'environ 1 requête par seconde.
+- Le rejeu des pas 1-34 n'a pas été chronométré séparément.
+- Mesures faites depuis un seul environnement (Codespace), sur une durée courte.
+
+### 12.6 Points restants
+- Lecture intégrale des conditions d'utilisation de mempool.space.
+- Relecture croisée des Pull Requests par le coéquipier de la partie B.
+- Noms et missions de l'équipe.
 
 ## Référence
 

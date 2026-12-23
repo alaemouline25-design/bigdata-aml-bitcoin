@@ -89,6 +89,20 @@ Pour les secrets (J4) : créer un fichier `.env` à partir de `.env.example` (ja
 
 Si Spark manque de mémoire : `export SPARK_DRIVER_MEMORY=6g`. Schéma des tables : `docs/schema_tables.md`.
 
+## Reproduire J3 (Kafka, rejeu, producteur direct)
+
+Dans le Codespace, à la racine du dépôt :
+
+    docker compose up -d --wait
+    bash producer/creer_topic.sh
+    python producer/replay.py --sortie kafka --pas-min 35
+    python -m producer.producer_live --sortie kafka --duree 180
+    python producer/consommateur_controle.py --attendu 67504
+
+Le dernier contrôle doit afficher `RESULTAT : OK`. Pour vider le topic avant un nouveau rejeu : `bash producer/creer_topic.sh --recreer`. Pour arrêter Kafka : `docker compose down`.
+
+Sans Kafka : `python producer/replay.py --sortie fichier` puis `python producer/valider_jsonl.py data/sorties/rejeu.jsonl --attendu <nombre>`. Les tests unitaires : `python -m pytest -q`.
+
 ## Résultats
 
 ### Qualité des données (J2)
@@ -129,6 +143,18 @@ Protocole : ajustement sur les pas 1-28, choix du seuil de décision (et du nomb
 ### Sources du flux direct (J1)
 
 mempool.space : accès intermittent (un timeout au premier essai), 10 transactions par appel de `/mempool/recent`, sondage souvent saturé (des transactions manquées), détail d'une transaction via `vin` et `vout` (les arêtes « parent vers transaction » sont constructibles), environ 0,8 à 0,94 requête/s sans code 429. Mesures complètes dans `docs/cahier_des_charges.md` et `docs/resultats_J1_*.json`.
+
+### Résultats J3 (Codespace)
+
+| Contrôle | Résultat |
+|---|---|
+| Rejeu complet | 203 769 messages, 450 msg/s, sans doublon |
+| Rejeu des pas 35-49 + producteur direct, même topic | 67 504 `replay` et 86 `live`, contrôle OK |
+| Messages non conformes, clés différentes, fuites | 0 |
+| Producteur direct seul (120 s) | 59 messages, 0 erreur réseau, 0 réponse 429 |
+| Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
+
+Détail : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
 
 ## Limites et points ouverts
 
