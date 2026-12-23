@@ -38,6 +38,11 @@ class EmetteurKafka:
                 self.producteur.poll(0.5)
         self.producteur.poll(0)
 
+    def envoyer(self, txid, message):
+        """Interface utilisée par le producteur direct."""
+        assert str(txid) == message["txid"], "clé différente du txid"
+        self.emettre(message)
+
     def fermer(self):
         restants = self.producteur.flush(120)
         if restants or self.erreurs:

@@ -63,15 +63,19 @@ def un_tour(emetteur, deja_vus, pause, fin, stats):
 
 def main():
     p = argparse.ArgumentParser(description="Producteur direct (mempool.space)")
-    p.add_argument("--sortie", choices=["fichier"], default="fichier",
-                   help="destination (kafka : pas encore disponible, émetteur de la partie A)")
+    p.add_argument("--sortie", choices=["fichier", "kafka"], default="fichier",
+                   help="destination des messages")
     p.add_argument("--chemin", default="data/sorties/live.jsonl")
     p.add_argument("--duree", type=int, default=300, help="durée totale en secondes")
     p.add_argument("--pause", type=float, default=1.0, help="pause entre deux appels de détail")
     p.add_argument("--intervalle", type=float, default=5.0, help="attente entre deux tours")
     a = p.parse_args()
 
-    emetteur = EmetteurFichier(a.chemin)
+    if a.sortie == "kafka":
+        from producer.emetteur_kafka import EmetteurKafka
+        emetteur = EmetteurKafka()
+    else:
+        emetteur = EmetteurFichier(a.chemin)
     deja_vus = set()
     stats = {"tours": 0, "messages": 0, "introuvables": 0, "ignorees": 0,
              "trop_de_requetes": 0, "erreurs_reseau": 0}
