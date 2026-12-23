@@ -1,74 +1,149 @@
-"""Producteur live, version 2 : boucle pendant --duree secondes, avec gestion des erreurs.
+"""Producteur direct : sonde mempool.space, enrichit chaque nouvelle transaction et émet un
+message conforme au contrat (docs/schema_messages.md).
 
-Usage (depuis la racine du dépôt) :
     python -m producer.producer_live --sortie fichier --duree 300
+    python -m producer.producer_live --sortie kafka --duree 180
 """
 import argparse
+import json
 import time
+from collections import OrderedDict
+from pathlib import Path
 
 import requests
+from jsonschema.validators import validator_for
 
 from producer.champs import construire_message
 from producer.emetteur_fichier import EmetteurFichier
 
 BASE = "https://mempool.space/api"
-TIMEOUT = 10  # secondes : on n'attend jamais une réponse indéfiniment
+ENTETES = {"User-Agent": "ensias-bigdata-projet/0.1"}
+SCHEMA = Path("docs/schema_message_tx.json")
+MAX_VUS = 50_000          # mémoire bornée : on oublie les plus anciens identifiants
+MAX_ECHECS = 3            # après 3 échecs de détail, une transaction est abandonnée
+INTROUVABLE = object()    # repère : la transaction n'existe plus (confirmée ou expulsée)
+
+attendre = time.sleep      # remplaçable dans les tests
 
 
-class TropDeRequetes(Exception):
-    """L'API a répondu 429 : il faut ralentir."""
+class Frein:
+    """Attente imposée avant le prochain appel.
+
+    Après un 429, l'attente double à chaque refus consécutif (30 s, 60 s, ... plafond 300 s)
+    et revient à 30 s après une réponse réussie. Si l'API envoie Retry-After, on l'écoute."""
+    DEPART, PLAFOND, APRES_ERREUR = 30, 300, 5
+
+    def __init__(self):
+        self.prochain_refus = self.DEPART
+        self.attente = 0                      # secondes à attendre avant le prochain appel
+
+    def refus(self, retry_after=None):
+        delai = retry_after if retry_after else self.prochain_refus
+        self.prochain_refus = min(self.prochain_refus * 2, self.PLAFOND)
+        self.attente = max(self.attente, min(delai, self.PLAFOND))
+
+    def erreur(self):
+        self.attente = max(self.attente, self.APRES_ERREUR)
+
+    def succes(self):
+        self.prochain_refus = self.DEPART
 
 
-def lister_recents():
-    """Étape 1 : les txid des transactions récentes du mempool."""
-    r = requests.get(f"{BASE}/mempool/recent", timeout=TIMEOUT)
-    if r.status_code == 429:
-        raise TropDeRequetes()
-    r.raise_for_status()
-    return [t["txid"] for t in r.json()]
+def nouvelles_stats():
+    return dict.fromkeys(["tours", "messages", "introuvables", "ignorees", "abandonnees",
+                          "trop_de_requetes", "erreurs_reseau", "erreurs_http"], 0)
 
 
-def detail(txid):
-    """Étape 3 : détail d'une transaction, ou None si introuvable (404)."""
-    r = requests.get(f"{BASE}/tx/{txid}", timeout=TIMEOUT)
-    if r.status_code == 404:
+def charger_validateur(chemin=SCHEMA):
+    schema = json.loads(Path(chemin).read_text(encoding="utf-8"))
+    return validator_for(schema)(schema)
+
+
+def lire(session, url, stats, frein):
+    """Un appel GET. Renvoie le JSON, INTROUVABLE (404) ou None (échec compté, frein réglé)."""
+    try:
+        reponse = session.get(url, headers=ENTETES, timeout=15)
+    except requests.RequestException:
+        stats["erreurs_reseau"] += 1
+        frein.erreur()
         return None
-    if r.status_code == 429:
-        raise TropDeRequetes()
-    r.raise_for_status()
-    return r.json()
+    if reponse.status_code == 429:
+        stats["trop_de_requetes"] += 1
+        try:
+            frein.refus(int(reponse.headers.get("Retry-After", 0)))
+        except ValueError:
+            frein.refus()
+        return None
+    if reponse.status_code == 404:
+        frein.succes()
+        return INTROUVABLE
+    if reponse.status_code != 200:
+        stats["erreurs_http"] += 1
+        frein.erreur()
+        return None
+    try:
+        donnees = reponse.json()
+    except ValueError:
+        stats["erreurs_http"] += 1
+        frein.erreur()
+        return None
+    frein.succes()
+    return donnees
 
 
-def un_tour(emetteur, deja_vus, pause, fin, stats):
-    """Traite les transactions récentes pas encore vues, jusqu'à l'heure limite `fin`."""
-    for txid in lister_recents():
-        if time.monotonic() >= fin:
-            break
-        if txid in deja_vus:                 # étape 2 : dédoublonnage
+def _memoriser(vus, txid):
+    vus[txid] = True
+    while len(vus) > MAX_VUS:
+        vus.popitem(last=False)
+
+
+def un_tour(session, emetteur, vus, echecs, stats, validateur, frein, fin, pause_detail):
+    """Un sondage. Une transaction n'est marquée « vue » que lorsqu'elle est réglée
+    (émise, introuvable, inutilisable ou abandonnée) ; un échec passager la laisse à refaire."""
+    stats["tours"] += 1
+    liste = lire(session, f"{BASE}/mempool/recent", stats, frein)
+    if not isinstance(liste, list):
+        return
+    for element in liste:
+        txid = element.get("txid") if isinstance(element, dict) else None
+        if not isinstance(txid, str) or txid in vus:
             continue
-        tx = detail(txid)                    # peut lever une exception (429, réseau)
-        deja_vus.add(txid)                   # marqué SEULEMENT après un détail obtenu
-        if tx is None:
+        if time.monotonic() >= fin:
+            return
+        detail = lire(session, f"{BASE}/tx/{txid}", stats, frein)
+        if detail is None:                                    # échec passager
+            echecs[txid] = echecs.get(txid, 0) + 1
+            if echecs[txid] < MAX_ECHECS:
+                return                                        # on s'arrête, le prochain tour réessaie
+            del echecs[txid]
+            stats["abandonnees"] += 1
+            _memoriser(vus, txid)
+            continue
+        echecs.pop(txid, None)
+        _memoriser(vus, txid)
+        attendre(pause_detail)
+        if detail is INTROUVABLE:
             stats["introuvables"] += 1
-        else:
-            try:
-                message = construire_message(tx)
-            except (KeyError, TypeError):    # forme inattendue : on l'écarte et on le compte
-                stats["ignorees"] += 1
-            else:
-                emetteur.envoyer(txid, message)
-                stats["messages"] += 1
-        time.sleep(pause)                    # on ménage l'API entre deux appels
+            continue
+        try:
+            message = construire_message(detail)
+        except (KeyError, TypeError, ValueError):
+            stats["ignorees"] += 1
+            continue
+        if not validateur.is_valid(message):
+            stats["ignorees"] += 1
+            continue
+        emetteur.envoyer(message["txid"], message)
+        stats["messages"] += 1
 
 
 def main():
-    p = argparse.ArgumentParser(description="Producteur direct (mempool.space)")
-    p.add_argument("--sortie", choices=["fichier", "kafka"], default="fichier",
-                   help="destination des messages")
+    p = argparse.ArgumentParser()
+    p.add_argument("--sortie", choices=["fichier", "kafka"], default="fichier")
     p.add_argument("--chemin", default="data/sorties/live.jsonl")
-    p.add_argument("--duree", type=int, default=300, help="durée totale en secondes")
-    p.add_argument("--pause", type=float, default=1.0, help="pause entre deux appels de détail")
-    p.add_argument("--intervalle", type=float, default=5.0, help="attente entre deux tours")
+    p.add_argument("--duree", type=float, default=300, help="secondes")
+    p.add_argument("--pause", type=float, default=5, help="secondes entre deux sondages")
+    p.add_argument("--pause-detail", type=float, default=0.5, help="secondes après chaque détail")
     a = p.parse_args()
 
     if a.sortie == "kafka":
@@ -76,30 +151,22 @@ def main():
         emetteur = EmetteurKafka()
     else:
         emetteur = EmetteurFichier(a.chemin)
-    deja_vus = set()
-    stats = {"tours": 0, "messages": 0, "introuvables": 0, "ignorees": 0,
-             "trop_de_requetes": 0, "erreurs_reseau": 0}
+
+    validateur = charger_validateur()
+    stats, vus, echecs, frein = nouvelles_stats(), OrderedDict(), {}, Frein()
     fin = time.monotonic() + a.duree
-    attente_429 = 30
+    session = requests.Session()
     try:
         while time.monotonic() < fin:
-            try:
-                un_tour(emetteur, deja_vus, a.pause, fin, stats)
-                stats["tours"] += 1
-                attente, attente_429 = a.intervalle, 30
-            except TropDeRequetes:
-                stats["trop_de_requetes"] += 1
-                attente = attente_429
-                attente_429 = min(attente_429 * 2, 300)   # 30 s, 60 s, 120 s... jusqu'à 5 min
-            except requests.RequestException:
-                stats["erreurs_reseau"] += 1
-                attente = a.intervalle * 2
-            time.sleep(max(0, min(attente, fin - time.monotonic())))
+            un_tour(session, emetteur, vus, echecs, stats, validateur, frein, fin, a.pause_detail)
+            pause = max(a.pause, frein.attente)
+            frein.attente = 0
+            attendre(max(0, min(pause, fin - time.monotonic())))
     except KeyboardInterrupt:
-        print("interrompu par l'utilisateur")
+        print("Arrêt demandé.")
     finally:
-        emetteur.fermer()          # toujours exécuté : le fichier est fermé proprement
-    print(stats)
+        emetteur.fermer()          # toujours exécuté : fichier ou Kafka fermé proprement
+        print(stats)
 
 
 if __name__ == "__main__":

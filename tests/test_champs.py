@@ -1,33 +1,78 @@
-"""Tests de construire_message sur une vraie transaction enregistrée (sans réseau)."""
+"""Tests hors ligne de construire_message. Les exemples sont fabriqués à la main :
+aucune réponse réelle de l'API, aucune adresse réelle."""
 import json
 from pathlib import Path
 
+from jsonschema.validators import validator_for
+
 from producer.champs import construire_message
 
-TX = json.loads((Path(__file__).parent / "data" / "tx_exemple.json").read_text())
+SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "docs" / "schema_message_tx.json").read_text(encoding="utf-8"))
+VALIDATEUR = validator_for(SCHEMA)(SCHEMA)
+HEURE = "2026-12-23T10:00:00Z"
+TX = "a1" * 32
+PARENT_1, PARENT_2 = "b2" * 32, "c3" * 32
+ADR = [f"bc1qfictif{i:032d}" for i in range(4)]
 
 
-def test_champs_sur_transaction_reelle():
-    m = construire_message(TX)
-    assert m["fee"] == 1045
-    assert m["n_inputs"] == 2 and m["n_outputs"] == 2
+def tx_type():
+    return {
+        "txid": TX, "fee": 1500, "size": 400, "weight": 1000,
+        "vin": [
+            {"txid": PARENT_1, "vout": 0, "is_coinbase": False,
+             "prevout": {"value": 50_000, "scriptpubkey_address": ADR[0]}},
+            {"txid": PARENT_2, "vout": 1, "is_coinbase": False,
+             "prevout": {"value": 30_000, "scriptpubkey_address": ADR[1]}},
+        ],
+        "vout": [
+            {"value": 70_000, "scriptpubkey_address": ADR[2]},
+            {"value": 8_500, "scriptpubkey_address": ADR[3]},
+        ],
+    }
+
+
+def test_message_conforme_au_schema():
+    m = construire_message(tx_type(), HEURE)
+    assert list(VALIDATEUR.iter_errors(m)) == []
+    assert (m["n_inputs"], m["n_outputs"]) == (2, 2)
+    assert m["total_in_value"] == 80_000 and m["total_out_value"] == 78_500
+    assert (m["n_in_addresses"], m["n_out_addresses"]) == (2, 2)
     assert m["is_coinbase"] is False
-    # les frais valent ce que les entrées apportent moins ce que les sorties reçoivent
-    assert m["total_in_value"] - m["total_out_value"] == m["fee"]
-    assert len(m["parents"]) == 2
 
 
-def test_aucune_adresse_en_clair():
-    texte = json.dumps(construire_message(TX))
-    for v in TX["vin"]:
-        assert v["prevout"]["scriptpubkey_address"] not in texte
-    for o in TX["vout"]:
-        assert o["scriptpubkey_address"] not in texte
+def test_aucune_adresse_dans_le_message():
+    texte = json.dumps(construire_message(tx_type(), HEURE))
+    assert "bc1" not in texte and "scriptpubkey" not in texte
+    assert not any(adresse in texte for adresse in ADR)
 
 
-def test_un_seul_parent_si_deux_entrees_viennent_de_la_meme_transaction():
-    tx = json.loads(json.dumps(TX))             # copie, pour ne pas modifier TX
-    tx["vin"][1]["txid"] = tx["vin"][0]["txid"]
-    m = construire_message(tx)
-    assert m["n_inputs"] == 2                   # toujours 2 entrées...
-    assert len(m["parents"]) == 1               # ...mais un seul parent
+def test_parents_sans_doublon_et_dans_l_ordre():
+    tx = tx_type()
+    tx["vin"].append({"txid": PARENT_1, "vout": 1, "is_coinbase": False,
+                      "prevout": {"value": 1, "scriptpubkey_address": ADR[0]}})
+    assert construire_message(tx, HEURE)["parents"] == [PARENT_1, PARENT_2]
+
+
+def test_sortie_sans_adresse_n_est_pas_comptee():
+    tx = tx_type()
+    tx["vout"].append({"value": 0})                       # type OP_RETURN : pas d'adresse
+    m = construire_message(tx, HEURE)
+    assert m["n_outputs"] == 3 and m["n_out_addresses"] == 2
+
+
+def test_coinbase_sans_parents_ni_total_en_entree():
+    tx = {"txid": TX, "fee": 0, "size": 200, "weight": 800,
+          "vin": [{"txid": "0" * 64, "vout": 4294967295, "is_coinbase": True, "prevout": None}],
+          "vout": [{"value": 625_000_000, "scriptpubkey_address": ADR[2]}]}
+    m = construire_message(tx, HEURE)
+    assert m["is_coinbase"] is True
+    assert "parents" not in m and "total_in_value" not in m
+    assert list(VALIDATEUR.iter_errors(m)) == []
+
+
+def test_entree_sans_prevout_omet_les_champs_optionnels():
+    tx = tx_type()
+    del tx["vin"][0]["prevout"]
+    m = construire_message(tx, HEURE)
+    assert "total_in_value" not in m and "n_in_addresses" not in m
+    assert list(VALIDATEUR.iter_errors(m)) == []

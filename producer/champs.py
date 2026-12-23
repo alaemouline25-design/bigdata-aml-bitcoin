@@ -1,38 +1,51 @@
-"""Transforme le détail d'une transaction mempool.space en message `live` du contrat."""
+"""Construit un message 'live' (contrat version 1) à partir du détail d'une transaction
+renvoyé par mempool.space (/api/tx/<txid>).
+
+Seuls des comptages et des totaux sortent de ce module : jamais une adresse (loi 09-08)."""
+import re
 from datetime import datetime, timezone
 
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
-def heure_utc():
-    # event_time : heure d'émission par le producteur, en UTC, format ISO 8601 terminé par Z
+
+def _heure_utc():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def construire_message(tx):
-    vin, vout = tx["vin"], tx["vout"]
-    is_coinbase = any(v["is_coinbase"] for v in vin)
+def _adresses_distinctes(elements):
+    """Nombre d'adresses distinctes ; certaines sorties (OP_RETURN...) n'en ont pas."""
+    return len({e["scriptpubkey_address"] for e in elements if e.get("scriptpubkey_address")})
 
-    # Champs obligatoires du contrat
+
+def construire_message(tx, heure=None):
+    """Lève KeyError, TypeError ou ValueError si le détail est inutilisable."""
+    entrees = tx.get("vin") or []
+    sorties = tx.get("vout") or []
+    coinbase = any(bool(e.get("is_coinbase")) for e in entrees)
+
     message = {
         "version": 1,
         "txid": tx["txid"],
         "source": "live",
-        "event_time": heure_utc(),
-        "fee": tx["fee"],
-        "size": tx["size"],
-        "weight": tx["weight"],
-        "n_inputs": len(vin),
-        "n_outputs": len(vout),
-        "is_coinbase": is_coinbase,
-        # Champs facultatifs : on compte les adresses distinctes, on ne les stocke JAMAIS
-        "total_out_value": sum(o["value"] for o in vout),
-        "n_out_addresses": len({o.get("scriptpubkey_address") for o in vout} - {None}),
+        "event_time": heure or _heure_utc(),
+        "fee": int(tx["fee"]),
+        "size": int(tx["size"]),
+        "weight": int(tx["weight"]),
+        "n_inputs": len(entrees),
+        "n_outputs": len(sorties),
+        "is_coinbase": coinbase,
+        "total_out_value": sum(int(s.get("value", 0)) for s in sorties),
+        "n_out_addresses": _adresses_distinctes(sorties),
     }
-    # Pour une coinbase, le contrat dit que ces champs sont absents.
-    # (Non vérifié : la forme exacte de `vin` d'une coinbase, à tester plus tard.)
-    if not is_coinbase:
-        message["total_in_value"] = sum(v["prevout"]["value"] for v in vin)
-        message["parents"] = sorted({v["txid"] for v in vin})  # liste triée, sans doublon
-        message["n_in_addresses"] = len(
-            {v["prevout"].get("scriptpubkey_address") for v in vin} - {None}
-        )
+    if not coinbase:
+        precedentes = [e.get("prevout") for e in entrees]
+        if precedentes and all(isinstance(p, dict) and "value" in p for p in precedentes):
+            message["total_in_value"] = sum(int(p["value"]) for p in precedentes)
+            message["n_in_addresses"] = _adresses_distinctes(precedentes)
+        parents = []
+        for e in entrees:
+            ident = e.get("txid", "")
+            if HEX64.match(ident) and ident not in parents:
+                parents.append(ident)
+        message["parents"] = parents
     return message
