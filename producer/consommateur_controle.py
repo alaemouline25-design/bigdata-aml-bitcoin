@@ -10,7 +10,7 @@ from confluent_kafka import Consumer
 
 from replay import charger_validateur
 
-ADRESSE = re.compile(r"\b(bc1[a-z0-9]{25,90}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
+ADRESSE = re.compile(r"\b(bc1[ac-hj-np-z02-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
 INTERDITS = {"class", "classe", "label", "etiquette", "classe_brute", "address", "adresse", "scriptpubkey_address"}
 
 
@@ -19,7 +19,8 @@ def a_une_fuite(objet):
         return any(k.lower() in INTERDITS or a_une_fuite(v) for k, v in objet.items())
     if isinstance(objet, list):
         return any(a_une_fuite(v) for v in objet)
-    return isinstance(objet, str) and ADRESSE.search(objet) is not None
+    return (isinstance(objet, str) and not re.fullmatch(r"[0-9a-f]{64}", objet)
+            and ADRESSE.search(objet) is not None)
 
 
 def main():
