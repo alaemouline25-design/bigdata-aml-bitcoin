@@ -8,15 +8,15 @@ Peut-on détecter les transactions illicites à partir de la structure du graphe
 
 ## État d'avancement
 
-| Jalon | Contenu | Statut |
-|---|---|---|
-| J0 | Équipe et sujet | fait |
-| J1 | Cahier des charges, sources testées | fait (cahier à compléter sur quelques points) |
-| J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait |
-| J3 | Producteur d'événements et simulateur de rejeu, Kafka | fait |
-| J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | à faire |
-| J5 | DAG Airflow de collecte et de contrôle qualité | à faire |
-| J6 | Pipeline intégré et démonstration | à faire |
+| Jalon | Contenu | Statut | Responsable |
+|---|---|---|---|
+| J0 | Équipe et sujet | fait | Alae Mouline |
+| J1 | Cahier des charges, sources testées | fait (cahier à compléter sur quelques points) | Alae Mouline |
+| J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait | Alae Mouline |
+| J3 | Producteur d'événements et simulateur de rejeu, Kafka | fait | Alae Mouline |
+| J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | à faire | [à compléter] |
+| J5 | DAG Airflow de collecte et de contrôle qualité | à faire | [à compléter] |
+| J6 | Pipeline intégré et démonstration | à faire | [à compléter] |
 
 ## Architecture
 
@@ -30,9 +30,12 @@ Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement
 
 ## Équipe
 
-| Membre | Mission |
-|---|---|
-| alaemouline25-design | Données et lakehouse, modèles, Kafka et producteurs, streaming, orchestration, interface |
+| Membre | Mission | Jalons |
+|---|---|---|
+| Alae Mouline (@alaemouline25-design) | Dépôt et environnement, sources et cahier des charges, lakehouse (Bronze, Silver, Gold), modèles, Kafka, rejeu et producteur direct | J0, J1, J2, J3 |
+| [à compléter] | Alertes temps réel : Spark Structured Streaming, MongoDB | J4 |
+| [à compléter] | Orchestration : DAG Airflow | J5 |
+| [à compléter] | Intégration, démonstration, interface Streamlit | J6 |
 
 ## Structure du dépôt
 

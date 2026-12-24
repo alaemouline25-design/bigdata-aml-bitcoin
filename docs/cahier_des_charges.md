@@ -194,12 +194,14 @@ Le test n'intervient dans aucun choix.
 
 | Mission | Jalons principaux | Responsable |
 |---|---|---|
-| Données et lakehouse (Delta Bronze / Silver / Gold) | J2 (fait) | alaemouline25-design |
-| Streaming (producteur, rejeu, Kafka, Spark, MongoDB) | J3 (fait), J4 | alaemouline25-design |
-| Modèles (forêts aléatoires, GCN, évaluation) | J2 à J6 | alaemouline25-design |
-| Airflow, interface Streamlit, documentation | J5, J6 | alaemouline25-design |
+| Données et lakehouse (Delta Bronze / Silver / Gold) | J2 (fait) | Alae Mouline |
+| Streaming : producteur, rejeu, Kafka | J3 (fait) | Alae Mouline |
+| Streaming : Spark, alertes MongoDB | J4 | [à compléter] |
+| Modèles (forêts aléatoires, GCN, évaluation) | J2 (fait), puis améliorations | Alae Mouline |
+| Airflow | J5 | [à compléter] |
+| Interface Streamlit, démonstration, documentation | J6 | [à compléter] |
 
-Projet mené individuellement ; la composition de l'équipe est à confirmer avec l'enseignant (section 10).
+Les responsables de J4 à J6 sont à compléter.
 
 | Jalon | Contenu | État |
 |---|---|---|
@@ -238,7 +240,7 @@ Suivi : tableau GitHub Projects, un rapport de jalon avec tag Git (`J1` à `J6`)
 - [x] Abonnement WebSocket aux nouvelles transactions (2.1) : documenté dans `docs/notes_mempool_B4.md`, à tester en J4
 - [ ] Correspondance des classes, répartition 93 / 72 et frontière 34 / 35 du découpage, à confirmer dans Weber et al. (2.2, 7)
 - [ ] Test du GCN avec un maximum d'époques plus élevé (7)
-- [ ] Composition de l'équipe confirmée avec l'enseignant (8)
+- [ ] Noms des membres chargés de J4 à J6 (8)
 - [ ] Choix Lambda validé en équipe (5.1)
 - [ ] Questions à l'enseignant : décision sur l'application au direct (6) et place du GCN (7)
 
