@@ -4,7 +4,7 @@ Projet fil rouge · Big Data & Applications · ENSIAS · 2026-2027
 
 Outil utilisé : Claude (Anthropic), assistant conversationnel.
 
-Principe : l'IA propose, l'équipe vérifie, exécute et adapte. Chaque membre doit pouvoir expliquer tout le code rendu. Les chiffres du projet proviennent des mesures de l'équipe, pas de l'IA.
+Principe : l'IA propose, je vérifie, exécute et adapte. Je dois pouvoir expliquer tout le code rendu. Les chiffres du projet proviennent de mes mesures, pas de l'IA.
 
 ## Journal (résumé)
 

@@ -87,7 +87,7 @@ Une alerte est un **signal de risque à examiner**, jamais une preuve de blanchi
 - **Loi 09-08 (protection des données personnelles).** Les adresses sont des identifiants pseudonymes : elles ne sont jamais stockées en clair (ni dans Git, ni dans les journaux, ni dans MongoDB, ni dans Streamlit). On ne conserve que des comptages ou des valeurs hachées avec un sel secret conservé dans `.env`. Les `txid` sont des identifiants publics de transactions.
 - **Conditions d'utilisation des sources** : mempool.space **[à compléter]** ; Elliptic (Kaggle) **[à compléter]**. Débit sobre et en-tête `User-Agent` explicite.
 - **Secrets** : `.env` jamais versionné ; changement immédiat du mot de passe en cas de fuite.
-- **IA générative** : usage consigné dans `docs/usage_ia.md` et déclaré dans le rapport ; chaque membre sait expliquer tout le code rendu.
+- **IA générative** : usage consigné dans `docs/usage_ia.md` et déclaré dans le rapport ; tout le code rendu est relu, exécuté et peut être expliqué en soutenance.
 
 ## 5. Architecture cible
 
@@ -132,10 +132,10 @@ Messages de rejeu (Elliptic) : `txid`, `source = replay`, `time_step`, vecteur d
 
 ### 5.4 Environnement d'exécution
 
-- **Codespace GitHub** sur le dépôt de l'équipe, configuré par `.devcontainer/devcontainer.json` et `docker/Dockerfile` (versionnés : tout membre retrouve le même environnement).
+- **Codespace GitHub** sur le dépôt du projet, configuré par `.devcontainer/devcontainer.json` et `docker/Dockerfile` (versionnés : tout poste retrouve le même environnement).
 - Versions mesurées : Java 17.0.21.1, Python 3.11.13, `delta-spark` 4.5.0, `pyspark` 4.3.0 (Spark 4.3.0). Test minimal : `lakehouse/smoke_test_delta.py`. Dépendances ajoutées pour les modèles : `pandas` limité à la version 2 (PySpark ne gère pas encore pleinement pandas 3), `pyarrow`, `scikit-learn`, `torch` en version CPU.
 - Organisation du code : `lakehouse/` (`config.py`, `bronze.py`, `silver.py`, `quality_checks.py`, `gold.py`) et `ml/` (`common.py`, `rf.py`, `gcn.py`, `comparer.py`). Ordre d'exécution : bronze, silver, quality_checks, gold, puis les modèles. `config.py` définit une seule fois chemins, colonnes, sens des classes et découpage temporel.
-- Les CSV d'Elliptic ne sont pas dans Git (689,7 Mo pour les attributs) : chaque membre les place dans `data/raw/elliptic`.
+- Les CSV d'Elliptic ne sont pas dans Git (689,7 Mo pour les attributs) : à placer dans `data/raw/elliptic`.
 - Incidents rencontrés et réglés : dépôt apt de Yarn à clé invalide dans l'image de base (retiré dans le Dockerfile) ; absence de `git-lfs` dans le conteneur, qui bloquait `git push` (installé).
 - Kafka et Airflow seront ajoutés à partir de J3 (voir section 11).
 
@@ -192,18 +192,20 @@ Le test n'intervient dans aucun choix.
 
 ## 8. Répartition des missions et planning
 
-| Membre | Mission | Jalons principaux |
+| Mission | Jalons principaux | Responsable |
 |---|---|---|
-| **[à compléter]** | Données et lakehouse (Delta Bronze / Silver / Gold) | J2 (fait) |
-| **[à compléter]** | Streaming (producteur, rejeu, Kafka, Spark, MongoDB) | J3, J4 |
-| **[à compléter]** | Modèles (forêts aléatoires, GCN, évaluation) | J2 à J6 |
-| **[à compléter]** | Airflow, interface Streamlit, documentation | J5, J6 |
+| Données et lakehouse (Delta Bronze / Silver / Gold) | J2 (fait) | alaemouline25-design |
+| Streaming (producteur, rejeu, Kafka, Spark, MongoDB) | J3 (fait), J4 | alaemouline25-design |
+| Modèles (forêts aléatoires, GCN, évaluation) | J2 à J6 | alaemouline25-design |
+| Airflow, interface Streamlit, documentation | J5, J6 | alaemouline25-design |
+
+Projet mené individuellement ; la composition de l'équipe est à confirmer avec l'enseignant (section 10).
 
 | Jalon | Contenu | État |
 |---|---|---|
 | J1 | Ce cahier des charges, sources testées | fait |
 | J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait |
-| J3 | Producteur branché sur la source et simulateur de rejeu (section 11) | à faire |
+| J3 | Producteur branché sur la source et simulateur de rejeu (section 11) | fait |
 | J4 | Alertes temps réel dans MongoDB ; Streamlit : page des alertes | à faire |
 | J5 | DAG Airflow de collecte et de contrôle qualité ; Streamlit : état de la chaîne | à faire |
 | J6 | Pipeline intégré, démonstration ; Streamlit : modèles et données | à faire |
