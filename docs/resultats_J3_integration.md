@@ -2,8 +2,9 @@
 
 | Contrôle | Résultat |
 |---|---|
-| Rejeu complet (partie A) | 203 769 messages, 450 msg/s, OK |
-| Rejeu des pas 35-49 + producteur direct, même topic | 67 504 replay + 86 live, OK |
-| Non conformes, doublons, clés différentes, fuites | 0 |
-| Producteur direct seul (120 s) | 59 messages, 0 erreur réseau, 0 réponse 429 |
+| Rejeu complet | 203 769 messages en 453 s (450 msg/s), sans doublon |
+| Rejeu des pas 35-49 | 67 504 messages en 147 s (460 msg/s) |
+| Même topic, deux sources | 67 504 `replay` et 150 `live`, contrôle OK |
+| Messages non conformes, clés différentes, doublons, fuites | 0 |
+| Producteur direct seul (300 s) | 241 messages valides, 9 transactions introuvables (404), 0 réponse 429, 0 erreur réseau, 0 abandon |
 | Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |

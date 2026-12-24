@@ -236,7 +236,7 @@ Suivi : tableau GitHub Projects, un rapport de jalon avec tag Git (`J1` à `J6`)
 - [x] Abonnement WebSocket aux nouvelles transactions (2.1) : documenté dans `docs/notes_mempool_B4.md`, à tester en J4
 - [ ] Correspondance des classes, répartition 93 / 72 et frontière 34 / 35 du découpage, à confirmer dans Weber et al. (2.2, 7)
 - [ ] Test du GCN avec un maximum d'époques plus élevé (7)
-- [ ] Noms et missions de l'équipe (8)
+- [ ] Composition de l'équipe confirmée avec l'enseignant (8)
 - [ ] Choix Lambda validé en équipe (5.1)
 - [ ] Questions à l'enseignant : décision sur l'application au direct (6) et place du GCN (7)
 
@@ -340,8 +340,8 @@ Réalisation du pipeline (30 %) : première partie de la chaîne en temps réel.
 
 ### 12.1 Livrables
 - Contrat des messages (version 1) : `docs/schema_messages.md`, `docs/schema_message_tx.json`, validateur `producer/valider_jsonl.py`.
-- Partie A : `docker-compose.yml` (Kafka 4.1.2, mode KRaft), `producer/creer_topic.sh`, `producer/emetteur_kafka.py`, `producer/replay.py`, `producer/consommateur_controle.py`, `streaming/verifier_lecture_kafka.py`.
-- Partie B : `producer/producer_live.py`, `producer/champs.py`, `producer/emetteur_fichier.py`, tests unitaires dans `tests/`, notes `docs/notes_mempool_B4.md`.
+- Kafka et rejeu : `docker-compose.yml` (Kafka 4.1.2, mode KRaft), `producer/creer_topic.sh`, `producer/emetteur_kafka.py`, `producer/replay.py`, `producer/consommateur_controle.py`, `streaming/verifier_lecture_kafka.py`.
+- Producteur direct : `producer/producer_live.py`, `producer/champs.py`, `producer/emetteur_fichier.py`, tests unitaires dans `tests/` (13 tests, hors ligne), notes `docs/notes_mempool_B4.md`.
 - Mesures : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
 
 ### 12.2 Décisions prises (section 11.3)
@@ -357,32 +357,31 @@ Réalisation du pipeline (30 %) : première partie de la chaîne en temps réel.
 ### 12.3 Critères de réussite (section 11.7), mesurés dans le Codespace
 | Contrôle | Résultat |
 |---|---|
-| Rejeu complet | 203 769 messages sans doublon, 453 s (450 msg/s) : OK |
-| Rejeu des pas 35-49 | 67 504 messages : OK |
-| Rejeu des pas 1-34 | non rejoué séparément (203 769 - 67 504 = 136 265, valeur déduite) |
-| Clé du message égale au `txid` | 0 écart |
-| Conformité au schéma | 0 message non conforme |
-| Étiquette ou adresse dans un message | aucune détectée |
-| Même topic, deux sources | 67 504 `replay` et 86 `live`, contrôle OK |
-| Producteur direct seul (120 s) | 59 messages, 0 erreur réseau, 0 réponse 429 |
+| Rejeu complet | 203 769 messages en 453 s (450 msg/s), sans doublon |
+| Rejeu des pas 35-49 | 67 504 messages en 147 s (460 msg/s) |
+| Même topic, deux sources | 67 504 `replay` et 150 `live`, contrôle OK |
+| Messages non conformes, clés différentes, doublons, fuites | 0 |
+| Producteur direct seul (300 s) | 241 messages valides, 9 transactions introuvables (404), 0 réponse 429, 0 erreur réseau, 0 abandon |
 | Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
+
+Le rejeu des pas 1-34 n'a pas été lancé séparément (203 769 - 67 504 = 136 265 messages, valeur déduite).
 
 ### 12.4 Incidents et corrections
 - Le contrat imposait des champs que le premier code de rejeu ignorait (`version`, `event_time`, `txid` en texte, `attributs` en objet) : le contrôle avant envoi a bloqué le rejeu, puis le code a été corrigé.
-- Les deux émetteurs n'avaient pas la même interface ; `EmetteurKafka` a reçu la méthode `envoyer(txid, message)` utilisée par le producteur direct, et celui-ci l'option `--sortie kafka`.
-- Un exemple de test contenait de vraies adresses : elles ont été remplacées par des valeurs fictives. Les anciennes versions restent dans l'historique du dépôt privé.
+- Les deux émetteurs (fichier et Kafka) n'avaient pas la même interface ; `EmetteurKafka` a reçu la méthode `envoyer(txid, message)` et le producteur direct l'option `--sortie kafka`.
+- Un exemple de test contenait de vraies adresses : il a été supprimé, et les tests utilisent des exemples fabriqués à la main. Les anciennes versions restent dans l'historique du dépôt privé.
 - Le contrôle des fuites signalait à tort certains identifiants hexadécimaux commençant par `bc1` : expression corrigée.
+- Le producteur direct a été réécrit : validation du message contre le schéma avant émission, réessai des transactions en échec passager (abandon après 3 échecs), attente croissante après une réponse 429, 13 tests hors ligne.
 - `pytest` est limité au dossier `tests/` (`pytest.ini`).
 
 ### 12.5 Limites
-- Le sondage REST ne capte qu'un échantillon du flux (appels saturés) ; le débit de détail reste d'environ 1 requête par seconde.
+- Le sondage REST ne capte qu'un échantillon du flux (10 transactions par appel) ; le débit de détail reste d'environ 1 requête par seconde.
 - Le rejeu des pas 1-34 n'a pas été chronométré séparément.
-- Mesures faites depuis un seul environnement (Codespace), sur une durée courte.
+- Mesures faites depuis un seul environnement (Codespace), sur des durées courtes.
 
 ### 12.6 Points restants
 - Lecture intégrale des conditions d'utilisation de mempool.space.
-- Relecture croisée des Pull Requests par le coéquipier de la partie B.
-- Noms et missions de l'équipe.
+- Composition de l'équipe à confirmer avec l'enseignant.
 
 ## Référence
 

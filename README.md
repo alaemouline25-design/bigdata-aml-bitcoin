@@ -32,7 +32,7 @@ Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement
 
 | Membre | Mission |
 |---|---|
-| (à compléter) | (à compléter) |
+| alaemouline25-design | Données et lakehouse, modèles, Kafka et producteurs, streaming, orchestration, interface |
 
 ## Structure du dépôt
 
@@ -148,10 +148,11 @@ mempool.space : accès intermittent (un timeout au premier essai), 10 transactio
 
 | Contrôle | Résultat |
 |---|---|
-| Rejeu complet | 203 769 messages, 450 msg/s, sans doublon |
-| Rejeu des pas 35-49 + producteur direct, même topic | 67 504 `replay` et 86 `live`, contrôle OK |
-| Messages non conformes, clés différentes, fuites | 0 |
-| Producteur direct seul (120 s) | 59 messages, 0 erreur réseau, 0 réponse 429 |
+| Rejeu complet | 203 769 messages en 453 s (450 msg/s), sans doublon |
+| Rejeu des pas 35-49 | 67 504 messages en 147 s (460 msg/s) |
+| Même topic, deux sources | 67 504 `replay` et 150 `live`, contrôle OK |
+| Messages non conformes, clés différentes, doublons, fuites | 0 |
+| Producteur direct seul (300 s) | 241 messages valides, 9 transactions introuvables (404), 0 réponse 429, 0 erreur réseau, 0 abandon |
 | Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
 
 Détail : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
