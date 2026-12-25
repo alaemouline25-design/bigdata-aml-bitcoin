@@ -3,7 +3,7 @@
 Projet fil rouge · Big Data & Applications · ENSIAS (filière IDF) · 2026-2027
 Sujet 1 : surveillance anti-blanchiment sur la blockchain Bitcoin
 
-> Statut : version mise à jour après J2, avec la spécification du jalon J3 (section 11). Les points marqués **[à compléter]**, **[à confirmer]** ou **[à décider]** attendent une lecture, une mesure ou une décision d'équipe. Aucun chiffre de ce document ne vient de l'IA : ils sont relevés dans `docs/resultats_J1_*.json`, `docs/qualite_J2.json`, `docs/resultats_ml_*.json` et dans les sorties des scripts.
+> Statut : version mise à jour après J3 (voir le bilan en section 12). Les points restants sont listés en section 10.
 
 ## 1. Contexte et question de recherche
 
@@ -306,7 +306,7 @@ Faire entrer des transactions dans Kafka par deux chemins qui produisent **le m�
 | Rejeu des pas 1-34 | 136 265 messages |
 | Clé du message | égale au `txid` dans 100 % des messages |
 | Messages conformes au schéma | 100 % |
-| Producteur direct | au moins N messages valides reçus par le consommateur de contrôle (N fixé en équipe), 0 adresse en clair |
+| Producteur direct | messages valides reçus par le consommateur de contrôle (mesuré : 241 messages en 300 s), 0 adresse en clair |
 | Débit du rejeu | réglable ; débit effectif mesuré et consigné |
 | Reproductibilité | Kafka et producteurs relançables depuis le README sur un autre poste |
 
@@ -361,14 +361,15 @@ Réalisation du pipeline (30 %) : première partie de la chaîne en temps réel.
 ### 12.3 Critères de réussite (section 11.7), mesurés dans le Codespace
 | Contrôle | Résultat |
 |---|---|
-| Rejeu complet | 203 769 messages en 453 s (450 msg/s), sans doublon |
-| Rejeu des pas 35-49 | 67 504 messages en 147 s (460 msg/s) |
+| Rejeu complet depuis `gold_transactions` | 203 769 messages en 438 s (465 msg/s), sans doublon ; partitions : 68 045 / 68 086 / 67 638 |
+| Rejeu des pas 1-34 (source CSV) | 136 265 messages en 292 s (467 msg/s) ; partitions : 45 520 / 45 343 / 45 402 |
+| Rejeu des pas 35-49 (source CSV) | 67 504 messages en 147 s (460 msg/s) |
 | Même topic, deux sources | 67 504 `replay` et 150 `live`, contrôle OK |
 | Messages non conformes, clés différentes, doublons, fuites | 0 |
-| Producteur direct seul (300 s) | 241 messages valides, 9 transactions introuvables (404), 0 réponse 429, 0 erreur réseau, 0 abandon |
+| Producteur direct seul (300 s) | 241 messages valides, 9 introuvables (404), 0 réponse 429, 0 erreur réseau, 0 abandon |
 | Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
 
-Le rejeu des pas 1-34 n'a pas été lancé séparément (203 769 - 67 504 = 136 265 messages, valeur déduite).
+Les rejeux des pas 1-34 et 35-49 ont été mesurés avec la source CSV ; le rejeu complet, qui les contient, avec la source Gold (`--source gold`, par défaut).
 
 ### 12.4 Incidents et corrections
 - Le contrat imposait des champs que le premier code de rejeu ignorait (`version`, `event_time`, `txid` en texte, `attributs` en objet) : le contrôle avant envoi a bloqué le rejeu, puis le code a été corrigé.
@@ -376,11 +377,11 @@ Le rejeu des pas 1-34 n'a pas été lancé séparément (203 769 - 67 504 = 136 
 - Un exemple de test contenait de vraies adresses : il a été supprimé, et les tests utilisent des exemples fabriqués à la main. Les anciennes versions restent dans l'historique du dépôt privé.
 - Le contrôle des fuites signalait à tort certains identifiants hexadécimaux commençant par `bc1` : expression corrigée.
 - Le producteur direct a été réécrit : validation du message contre le schéma avant émission, réessai des transactions en échec passager (abandon après 3 échecs), attente croissante après une réponse 429, 13 tests hors ligne.
+- Le rejeu lisait d'abord le CSV brut d'Elliptic ; il lit maintenant `gold_transactions` avec Spark (`--source gold`, par défaut), en ne sélectionnant que `txId`, `time_step` et les 165 attributs. Le CSV reste disponible avec `--source csv`.
 - `pytest` est limité au dossier `tests/` (`pytest.ini`).
 
 ### 12.5 Limites
 - Le sondage REST ne capte qu'un échantillon du flux (10 transactions par appel) ; le débit de détail reste d'environ 1 requête par seconde.
-- Le rejeu des pas 1-34 n'a pas été chronométré séparément.
 - Mesures faites depuis un seul environnement (Codespace), sur des durées courtes.
 
 ### 12.6 Points restants
