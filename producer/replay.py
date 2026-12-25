@@ -46,6 +46,24 @@ class EmetteurFichierRejeu:
         self.f.close()
 
 
+def lire_gold():
+    """Lit gold_transactions avec Spark et ne garde que txId, time_step et les 165 attributs :
+    les colonnes d'étiquette de Gold ne sont jamais sélectionnées. Colonnes renumérotées 0, 1, 2...
+    comme dans le CSV, pour que la suite du programme soit la même pour les deux sources."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # pour importer lakehouse
+    from lakehouse.config import creer_spark, lire_table
+    spark = creer_spark("rejeu")
+    try:
+        gold = lire_table(spark, "gold_transactions")
+        pdf = (gold.select("txId", "time_step", *NOMS)
+                   .orderBy("time_step", "txId")
+                   .toPandas())
+    finally:
+        spark.stop()
+    pdf.columns = range(pdf.shape[1])
+    return pdf
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sortie", choices=["fichier", "kafka"], default="fichier")
@@ -53,6 +71,8 @@ def main():
     p.add_argument("--serveurs", default="localhost:9092")
     p.add_argument("--topic", default="transactions")
     p.add_argument("--csv", default=CSV)
+    p.add_argument("--source", choices=["gold", "csv"], default="gold",
+                   help="table gold_transactions (défaut) ou CSV brut")
     p.add_argument("--pas-min", type=int, default=1)
     p.add_argument("--pas-max", type=int, default=49)
     p.add_argument("--debit", type=float, default=0, help="messages/s ; 0 = sans limite")
@@ -60,8 +80,12 @@ def main():
     a = p.parse_args()
 
     validateur = charger_validateur()
-    print("Lecture du CSV...", flush=True)
-    df = pd.read_csv(a.csv, header=None)
+    if a.source == "gold":
+        print("Lecture de gold_transactions (Spark)...", flush=True)
+        df = lire_gold()
+    else:
+        print("Lecture du CSV...", flush=True)
+        df = pd.read_csv(a.csv, header=None)
     df = df[df[1].between(a.pas_min, a.pas_max)].sort_values(1, kind="stable")
     if a.limite:
         df = df.head(a.limite)

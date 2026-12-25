@@ -41,6 +41,7 @@ def main():
     conso.subscribe([a.topic])
 
     vus, sources, c = set(), Counter(), Counter()
+    partitions = Counter()
     silence = 0.0
     try:
         while silence < a.attente:
@@ -52,6 +53,7 @@ def main():
                 sys.exit(f"Erreur Kafka : {msg.error()}")
             silence = 0.0
             c["lus"] += 1
+            partitions[msg.partition()] += 1
             try:
                 m = json.loads(msg.value())
                 cle = msg.key().decode()
@@ -71,6 +73,7 @@ def main():
         conso.close()
 
     print("Messages lus :", c["lus"], "| par source :", dict(sources))
+    print("Par partition :", dict(sorted(partitions.items())))
     controles = ["illisibles", "non_conformes", "cle_differente", "doublons", "fuites"]
     for nom in controles:
         print(f"  {nom:15s} {c[nom]}")
