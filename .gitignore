@@ -9,3 +9,5 @@ spark-warehouse/
 metastore_db/
 derby.log
 data/sorties/
+data/modeles/
+data/checkpoints/
