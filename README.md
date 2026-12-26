@@ -54,6 +54,7 @@ Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement
     ml/
         common.py            protocole, métriques, choix du seuil (communs à tous les modèles)
         rf.py                forêt aléatoire
+        sauver_modele.py     enregistre la forêt pour le streaming (J4)
         gcn.py               GCN (PyTorch)
         comparer.py          tableau de comparaison pour le rapport
     producer/                producteur et simulateur de rejeu (J3)
@@ -105,6 +106,27 @@ Dans le Codespace, à la racine du dépôt :
 Le dernier contrôle doit afficher `RESULTAT : OK`. Pour vider le topic avant un nouveau rejeu : `bash producer/creer_topic.sh --recreer`. Pour arrêter Kafka : `docker compose down`.
 
 Sans Kafka : `python producer/replay.py --sortie fichier` puis `python producer/valider_jsonl.py data/sorties/rejeu.jsonl --attendu <nombre>`. Les tests unitaires : `python -m pytest -q`.
+
+## Reproduire J4 (alertes temps réel)
+
+Prérequis : tables Gold (J2) et topic Kafka (J3). Reconstruire le Codespace, ou : `pip install pymongo python-dotenv streamlit pytest`.
+
+```bash
+docker compose up -d --wait            # Kafka et MongoDB
+bash producer/creer_topic.sh --recreer
+rm -rf data/checkpoints                # obligatoire si le topic a été recréé
+python -m ml.sauver_modele             # forêt aléatoire, graine 0
+python -m streaming.alertes            # terminal 1, laisser tourner
+```
+
+```bash
+python producer/replay.py --sortie kafka --pas-min 35            # terminal 2
+python -m producer.producer_live --sortie kafka --duree 180
+python -m streaming.evaluer_alertes    # écrit docs/resultats_J4_alertes.md
+streamlit run app/Alertes.py
+```
+
+Avec `MONGODB_URI` vide, le MongoDB local est utilisé. Schéma des collections et choix : `docs/schema_alertes.md`.
 
 ## Résultats
 
