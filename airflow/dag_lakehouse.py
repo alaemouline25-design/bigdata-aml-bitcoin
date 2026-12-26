@@ -8,6 +8,8 @@ def tache(nom, module):
         bash_command=f"/usr/local/bin/python -m {module}",
         cwd="/workspaces/bigdata-aml-bitcoin",
         retries=1,
+        env={"SPARK_DRIVER_MEMORY": "2g"},
+        append_env=True,
     )
 
 
