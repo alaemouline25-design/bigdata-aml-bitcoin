@@ -14,7 +14,7 @@ Peut-on détecter les transactions illicites à partir de la structure du graphe
 | J1 | Cahier des charges, sources testées | fait (cahier à compléter sur quelques points) | Alae Mouline |
 | J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait | Alae Mouline |
 | J3 | Producteur d'événements et simulateur de rejeu, Kafka | fait | Alae Mouline |
-| J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | à faire | [à compléter] |
+| J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | fait sur le rejeu ; flux direct à tester | Maroua Samih |
 | J5 | DAG Airflow de collecte et de contrôle qualité | à faire | [à compléter] |
 | J6 | Pipeline intégré et démonstration | à faire | [à compléter] |
 
@@ -33,7 +33,7 @@ Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement
 | Membre | Mission | Jalons |
 |---|---|---|
 | Alae Mouline (@alaemouline25-design) | Dépôt et environnement, sources et cahier des charges, lakehouse (Bronze, Silver, Gold), modèles, Kafka, rejeu et producteur direct | J0, J1, J2, J3 |
-| [à compléter] | Alertes temps réel : Spark Structured Streaming, MongoDB | J4 |
+| Maroua Samih (@maroua24) | Alertes temps réel : job Spark Structured Streaming, score des transactions, écriture dans MongoDB, évaluation, page Streamlit des alertes | J4 |
 | [à compléter] | Orchestration : DAG Airflow | J5 |
 | [à compléter] | Intégration, démonstration, interface Streamlit | J6 |
 
@@ -181,6 +181,18 @@ mempool.space : accès intermittent (un timeout au premier essai), 10 transactio
 | Taille d'un message de rejeu | 5 023 octets (JSON non compressé) |
 
 Détail : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
+
+### Résultats J4 (conteneur du projet, sur un PC)
+
+| Contrôle | Résultat |
+|---|---|
+| Rejeu des pas 35-49 | 67 504 messages traités, 0 rejeté |
+| Deuxième rejeu, avec arrêt brutal de Spark | 135 008 messages traités au total, 8 336 alertes avant et après |
+| Précision / rappel / F1 illicite | 0,767 / 0,738 / 0,752 |
+| Latence entre l'émission et l'écriture | médiane 4,0 s, 95e centile 6,8 s |
+| Flux direct | non testé : mempool.space injoignable depuis ce poste |
+
+Détail : `docs/resultats_J4_alertes.md`, `docs/schema_alertes.md`.
 
 ## Limites et points ouverts
 
