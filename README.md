@@ -15,7 +15,7 @@ Peut-on détecter les transactions illicites à partir de la structure du graphe
 | J2 | Couches Bronze, Silver, Gold ; contrôles qualité ; premiers modèles | fait | Alae Mouline |
 | J3 | Producteur d'événements et simulateur de rejeu, Kafka | fait | Alae Mouline |
 | J4 | Alertes temps réel dans MongoDB (Spark Structured Streaming) | fait sur le rejeu ; flux direct à tester | Maroua Samih |
-| J5 | DAG Airflow de collecte et de contrôle qualité | à faire | [à compléter] |
+| J5 | DAG Airflow de collecte et de contrôle qualité | fait | Asmae Graida |
 | J6 | Pipeline intégré et démonstration | à faire | [à compléter] |
 
 ## Architecture
@@ -34,7 +34,7 @@ Choix d'architecture proposé : Lambda (traitement par lots pour l'entraînement
 |---|---|---|
 | Alae Mouline (@alaemouline25-design) | Dépôt et environnement, sources et cahier des charges, lakehouse (Bronze, Silver, Gold), modèles, Kafka, rejeu et producteur direct | J0, J1, J2, J3 |
 | Maroua Samih (@maroua24) | Alertes temps réel : job Spark Structured Streaming, score des transactions, écriture dans MongoDB, évaluation, page Streamlit des alertes | J4 |
-| [à compléter] | Orchestration : DAG Airflow | J5 |
+| Asmae Graida (@AsmaeGrd) | Orchestration : DAG Airflow, contrôles des messages et des alertes, page Streamlit d'état de la chaîne | J5 |
 | [à compléter] | Intégration, démonstration, interface Streamlit | J6 |
 
 ## Structure du dépôt
@@ -128,6 +128,51 @@ streamlit run app/Alertes.py
 
 Avec `MONGODB_URI` vide, le MongoDB local est utilisé. Schéma des collections et choix : `docs/schema_alertes.md`.
 
+## Reproduire J5 (orchestration Airflow)
+
+Prérequis : les CSV d'Elliptic (J2), Kafka (J3) et les dépendances de J4. Airflow est installé à part, une seule fois :
+
+```bash
+python -m venv ~/airflow-venv
+source ~/airflow-venv/bin/activate
+pip install "apache-airflow==3.4.1" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.11.txt"
+```
+
+```bash
+docker compose up -d --wait            # terminal 1 : Kafka et MongoDB
+source ~/airflow-venv/bin/activate
+export AIRFLOW_HOME=~/airflow-home
+export AIRFLOW__CORE__DAGS_FOLDER=$PWD/airflow
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+export AIRFLOW__CORE__PARALLELISM=2    # machine de 8 Go
+export AIRFLOW__API__WORKERS=1
+airflow standalone                     # interface sur le port 8080, laisser tourner
+```
+
+```bash
+python -m ml.sauver_modele             # terminal 2, après les tables Gold
+python -m streaming.alertes --une-fois # crée les alertes à contrôler
+streamlit run app/Etat.py              # page « état de la chaîne »
+```
+
+| DAG | Tâches | Fréquence |
+|---|---|---|
+| `lakehouse` | bronze, silver, contrôle qualité, gold | chaque jour (données historiques) |
+| `collecte` | producteur direct 5 min, sinon rejeu de 1 000 messages | chaque heure (échantillon régulier) |
+| `controle_messages` | messages Kafka puis alertes MongoDB | chaque jour |
+| `test_blocage` | chaîne sur une copie altérée, l'échec est attendu | à la main |
+
+Pour préparer `test_blocage` (une arête retirée dans une copie) :
+
+```bash
+mkdir -p /tmp/aml_test/data/raw/elliptic
+ln -sf $PWD/data/raw/elliptic/elliptic_txs_features.csv /tmp/aml_test/data/raw/elliptic/
+ln -sf $PWD/data/raw/elliptic/elliptic_txs_classes.csv /tmp/aml_test/data/raw/elliptic/
+sed '$d' data/raw/elliptic/elliptic_txs_edgelist.csv > /tmp/aml_test/data/raw/elliptic/elliptic_txs_edgelist.csv
+```
+
+La panne de la source se simule en déclenchant `collecte` avec `panne` activé. Les doublons de messages sont comptés sans bloquer (`--tolerer-doublons`), car les alertes sont écrites avec `_id = txid`.
+
 ## Résultats
 
 ### Qualité des données (J2)
@@ -195,6 +240,19 @@ Détail : `docs/resultats_J3_rejeu.md`, `docs/resultats_J3_integration.md`.
 
 Détail : `docs/resultats_J4_alertes.md`, `docs/schema_alertes.md`.
 
+### Résultats J5 (Codespace, 2 cœurs, 8 Go)
+
+| Contrôle | Résultat |
+|---|---|
+| DAG `lakehouse` | 4 tâches réussies en 7 min 28 s, 16 contrôles, 0 échec |
+| Donnée altérée (une arête en moins) | contrôle en échec (234 354 au lieu de 234 355), gold non lancé |
+| Collecte, source disponible | 250 messages en 5 min, rejeu ignoré |
+| Collecte, panne simulée | 2 essais du direct en échec, rejeu réussi (10 min 46 s au total) |
+| Contrôle des messages | 1 276 messages (276 `live`, 1 000 `replay`), 0 anomalie |
+| Contrôle des alertes | 124 alertes, 0 anomalie |
+
+Détail : `airflow/`, `streaming/controle_alertes.py`, `app/Etat.py`.
+
 ## Limites et points ouverts
 
 - Les attributs d'Elliptic sont anonymisés : aucun lien documenté avec les champs calculables sur le flux direct. Tout attribut recalculé en direct est un **proxy**.
@@ -204,6 +262,7 @@ Détail : `docs/resultats_J4_alertes.md`, `docs/schema_alertes.md`.
 - Proportion d'illicites différente entre entraînement (environ 11,6 %) et test (environ 6,5 %).
 - Les adresses ne sont jamais stockées en clair (loi 09-08) : seulement des comptages ou des valeurs hachées.
 - Conditions d'utilisation de mempool.space : lecture intégrale à faire (notes dans `docs/notes_mempool_B4.md`) ; noms des membres chargés de J4 à J6 à compléter.
+- Avec 8 Go, des tâches Spark ont échoué sous Airflow : mémoire Spark limitée à 2 Go et Airflow allégé.
 
 ## Règles méthodologiques
 
