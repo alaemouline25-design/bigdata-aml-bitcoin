@@ -167,6 +167,8 @@ def main():
     finally:
         emetteur.fermer()          # toujours exécuté : fichier ou Kafka fermé proprement
         print(stats)
+    if stats["messages"] == 0:
+        raise SystemExit("ECHEC : aucun message emis")
 
 
 if __name__ == "__main__":

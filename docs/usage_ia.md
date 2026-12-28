@@ -20,5 +20,6 @@ Principe : l'IA propose, je vérifie, exécute et adapte. Je dois pouvoir expliq
 | 2026-12-17 | Claude | Kafka (Docker Compose), création du topic, émetteur Kafka, simulateur de rejeu, consommateur de contrôle | Code exécuté par moi sur le vrai jeu ; champs corrigés après refus du contrôle de conformité ; mesures relevées dans mes sorties |
 | 2026-12-23 | Claude | Intégration des parties A et B, notes sur mempool.space, anonymisation de l'exemple de test, correctif du contrôle des fuites, clôture de J3 | Corrections vérifiées par mes tests ; tag posé après contrôle du contenu de `main` |
 | 2026-12-24 | Claude | Réécriture du producteur direct (calcul des champs, boucle, tests), essais réels, mise à jour du README, du cahier des charges et des mesures de J3 | Code relu, exécuté et testé par moi ; mesures relevées dans mes sorties |
+| 2026-12-26 au 28 | Claude | J5 : DAG Airflow, contrôles des messages et des alertes, page d'état, correction du producteur direct et du consommateur de contrôle, dépannage mémoire, section J5 du README | Code proposé par l'IA, exécuté et testé par moi dans le Codespace ; mesures relevées dans mes sorties |
 
 Chaque usage significatif de l'IA est consigné ici.

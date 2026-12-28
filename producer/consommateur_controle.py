@@ -29,6 +29,7 @@ def main():
     p.add_argument("--topic", default="transactions")
     p.add_argument("--attente", type=float, default=10, help="arrêt après N s sans message")
     p.add_argument("--attendu", type=int, help="nombre attendu de messages de la source replay")
+    p.add_argument("--tolerer-doublons", action="store_true", help="compte les doublons sans échouer")
     a = p.parse_args()
 
     validateur = charger_validateur()
@@ -77,7 +78,7 @@ def main():
     controles = ["illisibles", "non_conformes", "cle_differente", "doublons", "fuites"]
     for nom in controles:
         print(f"  {nom:15s} {c[nom]}")
-    ok = c["lus"] > 0 and not any(c[n] for n in controles)
+    ok = c["lus"] > 0 and not any(c[n] for n in controles if not (a.tolerer_doublons and n == "doublons"))
     if a.attendu is not None and sources["replay"] != a.attendu:
         print(f"  attendu {a.attendu} messages replay, lus {sources['elliptic']}")
         ok = False
